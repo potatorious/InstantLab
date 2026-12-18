@@ -103,26 +103,30 @@ void main(){
    }
   }
  }
- // Keep the existing dust implementation unchanged in this first experiment.
- for(int k=0;k<8;k++){
-  float distance=visibleDist*(float(k)+.5)/8.;
-  vec3 q=ro+rd*distance;
-  float cellZ=mod(q.z+4.,10.)-5.;
-  float down=clamp(1.-q.y,0.,3.7);
-  float radius=.26+down*.25;
-  float radial=length(vec2(abs(q.x)-2.15,cellZ));
-  float cone=1.-smoothstep(radius*.30,radius,radial);
-  float belowCrystal=1.-smoothstep(.82,1.08,q.y);
-  float aboveFloor=smoothstep(-2.78,-2.35,q.y);
-  float beam=cone*belowCrystal*aboveFloor;
-  vec3 dustCoord=q*2.4+vec3(0.,u_time*.10,0.);
-  vec3 cell=floor(dustCoord);
-  vec3 local=fract(dustCoord)-.5;
-  float seed=hash(dot(cell,vec3(1.,57.,113.)));
-  vec3 moteCenter=vec3(hash(seed*31.7),hash(seed*67.3),hash(seed*97.1))*.48-.24;
-  float mote=1.-smoothstep(.10,.32,length(local-moteCenter));
-  float twinkle=.7+.3*sin(u_time*.85+seed*6.283);
-  dust+=step(.88,seed)*mote*twinkle*beam/(1.+distance*.045);
+ // World-anchored star motes: test the camera ray against fixed 3D points.
+ // Unlike depth-sampled noise, these do not slide across floors as the view moves.
+ for(int j=0;j<8;j++){
+  float lanternZ=(floor((ro.z+4.)/10.)+float(j))*10.+1.;
+  for(int side=0;side<2;side++){
+   float lanternX=side==0?-2.15:2.15;
+   for(int k=0;k<2;k++){
+    float seed=float(j)*23.7+float(side)*11.3+float(k)*7.9+lanternZ*.17;
+    float px=(hash(seed+1.1)-.5)*.75;
+    float pz=(hash(seed+3.7)-.5)*.75;
+    float rise=fract(hash(seed+5.3)+u_time*(.012+hash(seed+8.2)*.009));
+    float py=-2.0+rise*2.65;
+    vec3 particle=vec3(lanternX+px,py,lanternZ+pz);
+    float along=dot(particle-ro,rd);
+    if(along>0.&&along<visibleDist){
+     float separation=length((ro+rd*along)-particle);
+     float core=1.-smoothstep(.025,.075,separation);
+     float halo=1.-smoothstep(.06,.17,separation);
+     float twinkle=.7+.3*sin(u_time*.8+seed*4.1);
+     float fade=smoothstep(0.,.15,rise)*(1.-smoothstep(.85,1.,rise));
+     dust+=(core*.8+halo*.14)*twinkle*fade/(1.+along*.055);
+    }
+   }
+  }
  }
  col+=shaft*vec3(.052,.12,.16)*u_glow;
  col+=dust*vec3(.65,.88,1.0)*u_glow;
