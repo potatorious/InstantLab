@@ -8,7 +8,7 @@ A public playground for browser graphics, creative coding, tiny utilities, and A
 
 | ID | Experiment | Technology | Status |
 | --- | --- | --- | --- |
-| 001 | Astral Archive | WebGL / GLSL / JavaScript | Prototype tested locally; source upload pending |
+| 001 | Astral Archive | WebGL / GLSL / JavaScript | Source uploaded; repository copy awaiting browser test |
 
 Experiments live in their own folders under `experiments/` so they can be tested independently. Each experiment should have an `index.html` and a short `README.md` with run instructions.
 
