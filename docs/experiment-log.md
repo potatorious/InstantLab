@@ -49,3 +49,5 @@
 **Garden moon rim lighting (2026-12-18):** Added a dim blue directional backlight aimed at the tree, strongest at night and almost absent by day. Existing point moonlight and night atmosphere retained. Source-only change; browser appearance, leaf highlights and lighting balance still require screenshot review.
 
 **Garden leaf variation (2026-12-18):** Added deterministic per-leaf width, length, and resting tilt to the existing 1,700 instanced leaves, keeping the same mesh count and animation controls. Intended to vary canopy silhouette without extra draw calls. Browser appearance and frame rate remain unverified.
+
+**Garden grass variation (2026-12-18):** Repositioned the shared triangular grass-blade geometry so blades originate at ground level; introduced independent width/height variation and stronger resting tilt, preserving existing wind animation and 320-blade loop. Flower patches remain as previously implemented. Visual output and performance not yet browser-verified.
