@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Astral Archive 2.0 | InstantLab</title>
+<style>
+:root{color-scheme:dark;font:13px/1.4 "Lucida Console","Courier New",monospace;--ink:#c9dbe7;--muted:#a3b9ce;--rule:#344d65;--gold:#ffdd94;--ice:#8fe4f5}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040b;color:var(--ink)}.screen{height:100dvh;padding:clamp(6px,1vw,12px)}.terminal{height:100%;border:1px solid var(--rule);display:grid;grid-template-rows:auto minmax(0,1fr) auto}.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#050a15e8;min-height:42px}.header{border-bottom:1px solid var(--rule)}.footer{border-top:1px solid var(--rule);justify-content:space-between}.bar a{color:var(--ink);text-decoration:none}.bar a:hover{color:var(--gold)}h1{font:inherit;margin:0;color:var(--gold)}.stage{position:relative;min-height:0;overflow:hidden;background:#030713}canvas{width:100%;height:100%;display:block;touch-action:pan-y}.controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.control{display:flex;align-items:center;gap:6px}.control output{min-width:4ch;color:var(--muted)}input[type=range]{width:clamp(55px,8vw,100px);accent-color:var(--ice)}button{background:#040b17;border:1px solid #5596ab;color:var(--ice);padding:7px 10px;min-height:36px;font:inherit;cursor:pointer}button:hover{background:#172535}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}.hint{color:var(--muted);font-size:11px}.notice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:20px;background:#10192c;display:none;max-width:85%;z-index:2}.notice.show{display:block}@media(max-width:620px){.bar{gap:7px;padding:6px 8px}.hint{display:none}.control input{width:58px}button{padding:6px}}
+</style></head><body>
+<main class="screen"><div class="terminal"><header class="bar header"><a href="../../">INSTANTLAB</a><span>›</span><a href="../">experiments</a><span>›</span><h1>astral archive 2.0</h1></header>
+<div class="stage"><canvas id="scene" aria-label="별빛의 기록 보관소를 천천히 떠다니는 3D 화면보호기"></canvas><div class="notice" id="notice" role="alert"></div></div>
+<footer class="bar footer"><span class="hint">THE QUIET LIBRARY BETWEEN STARS · 마우스로 시점 이동</span><div class="controls">
+<div class="control"><label for="speed">속도</label><input id="speed" type="range" min="0" max="2" value="0.35" step="0.05"><output id="speedValue">0.35</output></div>
+<div class="control"><label for="glow">빛</label><input id="glow" type="range" min="0" max="2" value="1.35" step="0.05"><output id="glowValue">1.35</output></div>
+<div class="control"><label for="look">회전</label><input id="look" type="range" min="0" max="1" value="0.35" step="0.05"><output id="lookValue">0.35</output></div>
+<button id="pause">⏸ 멈춤</button><button id="reset">↺ 초기화</button><button id="quality">화질: 높음</button><button id="fullscreen">전체 화면</button></div></footer></div></main>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('scene'),notice=document.getElementById('notice');
+const gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});
+if(!gl){notice.textContent='이 브라우저에서 WebGL을 사용할 수 없습니다. 브라우저의 하드웨어 가속을 확인해 주세요.';notice.classList.add('show');return;}
+const vert=`attribute vec2 a_pos;void main(){gl_Position=vec4(a_pos,0.,1.);}`;
+const frag=`precision highp float;
+uniform vec2 u_resolution;uniform float u_time,u_travel,u_glow,u_look;uniform vec2 u_mouse;
+#define FAR 65.
+float hash(float n){return fract(sin(n*127.1)*43758.5453123);}
+float box(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float octa(vec3 p,float s){p=abs(p);return (p.x+p.y+p.z-s)*.57735027;}
+vec2 scene(vec3 p){
+ float d=p.y+2.8;float id=1.;
+ float ceiling=3.5-p.y;if(ceiling<d){d=ceiling;id=1.;}
+ float z=mod(p.z+4.,10.)-5.;float cell=floor((p.z+4.)/10.);
+ for(int i=0;i<2;i++){
+  float side=i==0?-1.:1.;vec3 q=vec3(p.x-side*3.7,p.y,z);
+  float pillar=box(q,vec3(.38,2.95,.38));
+  float cap=box(q-vec3(0.,2.9,0.),vec3(.68,.16,.68));
+  float base=box(q+vec3(0.,2.6,0.),vec3(.62,.19,.62));
+  float beam=box(vec3(p.x-side*2.65,p.y-3.15,z),vec3(1.3,.22,.40));
+  float stone=min(min(pillar,cap),min(base,beam));if(stone<d){d=stone;id=2.;}
+  vec3 tablet=vec3(p.x-side*5.6,p.y-.1,z);
+  float frame=box(tablet,vec3(.17,1.55,1.35));if(frame<d){d=frame;id=3.;}
+  float rune=box(tablet-vec3(-side*.19,0.,0.),vec3(.035,.95,.65));if(rune<d){d=rune;id=6.;}
+  vec3 lantern=vec3(p.x-side*2.15,p.y-1.0-sin(u_time*.55+cell+side)*.12,z);
+  float gem=octa(lantern,.75);if(gem<d){d=gem;id=4.;}
+  float ring=max(abs(length(lantern.xy)-.72)-.035,abs(z)-.045);if(ring<d){d=ring;id=5.;}
+ }
+ float path=box(vec3(p.x,p.y+2.74,0.),vec3(1.75,.065,200.));if(path<d){d=path;id=3.;}
+ float stripe=box(vec3(abs(p.x)-1.58,p.y+2.66,0.),vec3(.025,.016,200.));if(stripe<d){d=stripe;id=5.;}
+ return vec2(d,id);
+}
+vec3 normal(vec3 p){vec2 e=vec2(.008,0.);return normalize(vec3(scene(p+e.xyy).x-scene(p-e.xyy).x,scene(p+e.yxy).x-scene(p-e.yxy).x,scene(p+e.yyx).x-scene(p-e.yyx).x));}
+vec3 background(vec3 rd){float v=max(0.,rd.y*.5+.5);return mix(vec3(.007,.009,.027),vec3(.025,.023,.063),v);}
+void main(){
+ vec2 uv=(gl_FragCoord.xy-.5*u_resolution)/u_resolution.y;
+ float yaw=sin(u_time*.12)*u_look*.16+(u_mouse.x-.5)*.36;
+ float pitch=(u_mouse.y-.5)*-.20+sin(u_time*.17)*.025;
+ vec3 ro=vec3(sin(u_time*.13)*.42,-.05,u_travel);
+ vec3 rd=normalize(vec3(uv.x,uv.y,1.65));
+ rd.xz=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw))*rd.xz;
+ rd.yz=mat2(cos(pitch),-sin(pitch),sin(pitch),cos(pitch))*rd.yz;
+ float t=0.,mat=0.;vec3 pos=ro;
+ for(int i=0;i<82;i++){pos=ro+rd*t;vec2 h=scene(pos);if(h.x<.012){mat=h.y;break;}t+=max(.028,h.x*.78);if(t>FAR)break;}
+ vec3 col=background(rd);
+ if(mat>0.&&t<FAR){
+  vec3 n=normal(pos);vec3 light=normalize(vec3(.35,.75,-.55));
+  float diff=max(dot(n,light),0.);
+  float edge=pow(1.-max(dot(n,-rd),0.),2.5);
+  if(mat<1.5){
+   float grid=exp(-22.*abs(sin(pos.x*1.1)))*.11+exp(-22.*abs(sin(pos.z*1.1)))*.11;
+   col=vec3(.035,.045,.085)+vec3(.07,.075,.14)*diff+vec3(.12,.12,.22)*grid;
+  }else if(mat<2.5){col=vec3(.07,.085,.15)+diff*vec3(.18,.18,.25)+edge*vec3(.09,.13,.24);}
+  else if(mat<3.5){col=vec3(.14,.18,.26)+vec3(.22,.24,.35)*diff;}
+  else if(mat<4.5){float shimmer=.65+.35*sin(u_time*1.8+pos.y*3.);col=(vec3(.22,.34,.67)+diff*vec3(.36,.34,.33)+edge*vec3(.30,.48,.72))*shimmer*u_glow;}
+  else if(mat<5.5){col=vec3(.35,.65,.94)*u_glow;}else{float glyph=sin(pos.y*13.+sin(pos.z*8.))*sin(pos.z*19.);col=vec3(.18,.44,.53)+vec3(.22,.48,.53)*step(.4,glyph)*u_glow;}
+  float fog=1.-exp(-t*t*.0019);col=mix(col,background(rd),fog);
+ }
+ float bloom=0.;
+ for(int j=0;j<8;j++){
+  float z=(floor((ro.z+4.)/10.)+float(j))*10.;float along=(z-ro.z)/max(.08,rd.z);
+  if(along>0.&&along<FAR){vec3 hit=ro+rd*along;float radius=min(length(hit.xy-vec2(-2.15,1.)),length(hit.xy-vec2(2.15,1.)));
+    float aura=exp(-radius*radius*1.35)/(1.+along*.055);
+    bloom+=aura*(.65+.35*sin(u_time*1.1+float(j)*2.));
+  }
+ }
+ col+=bloom*vec3(.10,.24,.32)*u_glow;
+ float star=hash(floor(gl_FragCoord.x*1.31)+floor(gl_FragCoord.y*1.67)*173.);
+ col+=(star>.9985?.075:0.)*(1.-smoothstep(0.,30.,t));
+ col=col/(col+vec3(.65));col=pow(max(col,0.),vec3(.90));
+ col*=1.-.18*dot(uv,uv);
+ gl_FragColor=vec4(col,1.);
+}`;
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+let program;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));}catch(e){notice.textContent='그래픽 초기화 실패: '+e.message;notice.classList.add('show');return;}
+gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a_pos');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+const uniforms={};for(const key of ['resolution','time','travel','glow','look','mouse'])uniforms[key]=gl.getUniformLocation(program,'u_'+key);
+const settings={speed:.35,glow:1.35,look:.35,quality:1},mouse={x:.5,y:.5};let elapsed=0,travel=0,paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches,last=0,raf=0;
+const pauseBtn=document.getElementById('pause');
+function syncPause(){pauseBtn.textContent=paused?'▶ 재생':'⏸ 멈춤';}
+function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.5)*settings.quality;const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
+function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);gl.drawArrays(gl.TRIANGLES,0,6);}
+for(const name of ['speed','glow','look']){const el=document.getElementById(name),out=document.getElementById(name+'Value');el.addEventListener('input',()=>{settings[name]=Number(el.value);out.textContent=settings[name].toFixed(2);});}
+pauseBtn.addEventListener('click',()=>{paused=!paused;syncPause();});document.getElementById('fullscreen').addEventListener('click',async()=>{const root=document.querySelector('.screen');try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}catch(e){notice.textContent='전체 화면을 사용할 수 없습니다.';notice.classList.add('show');}});document.getElementById('reset').addEventListener('click',()=>{elapsed=0;travel=0;mouse.x=.5;mouse.y=.5;});
+const qualityBtn=document.getElementById('quality');qualityBtn.addEventListener('click',()=>{settings.quality=settings.quality===1?.65:1;qualityBtn.textContent=settings.quality===1?'화질: 높음':'화질: 절약';resize();});
+canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse.x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));mouse.y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));});
+document.addEventListener('keydown',e=>{if(['INPUT','BUTTON','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;if(e.code==='Space'){e.preventDefault();paused=!paused;syncPause();}});
+window.addEventListener('resize',resize);window.addEventListener('pagehide',()=>cancelAnimationFrame(raf),{once:true});syncPause();raf=requestAnimationFrame(draw);
+})();
+</script></body></html>
