@@ -38,3 +38,7 @@ The tree now uses curved-looking segmented trunk geometry, branching twigs, and 
 ## Glow and foliage refinement
 
 The background glow now uses a procedurally generated transparent radial-gradient texture rather than an untextured square sprite. Leaf size, color variation and night fill light were adjusted. Browser appearance and performance still require verification.
+
+## Sculpted terrain iteration
+
+The garden surface is now a generated radial triangle mesh with gently varying hills and dips. Grass, flowers, mushrooms and the tree are positioned using the same terrain height function, so they follow the ground instead of a flat plane. The lower cliff remains a separate mesh and may require seam adjustments after browser testing.
