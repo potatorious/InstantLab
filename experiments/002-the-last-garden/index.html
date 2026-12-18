@@ -1,9 +1,52 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Last Garden — InstantLab</title><style>
-:root{font:13px/1.5 "Courier New",monospace;color:#d9e7ee;background:#050812}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}.shell{height:100dvh;padding:10px;display:grid;grid-template-rows:43px minmax(0,1fr) auto;border:1px solid #273c51}.top,.bottom{display:flex;align-items:center;gap:12px;padding:9px 14px;background:#080e1c;border:1px solid #2b4056}.top a{color:#d9e7ee;text-decoration:none}.top strong{color:#f4d6a0;font-weight:normal}.stage{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at center,#15233d,#050812 75%)}canvas{width:100%;height:100%;display:block;touch-action:none}.bottom{justify-content:space-between;flex-wrap:wrap;min-height:55px}.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}label{display:flex;align-items:center;gap:7px}input{width:85px;accent-color:#9be6d3}button{border:1px solid #4a8190;background:#0a1827;color:#c8f6ed;padding:7px 10px;font:inherit;cursor:pointer}button:hover{background:#193348}.subtitle{color:#a2b8c9}.badge{position:absolute;left:18px;top:18px;pointer-events:none;color:#a8c9ce;letter-spacing:.16em}.error{display:none;position:absolute;left:15%;right:15%;top:40%;padding:22px;background:#301a28;color:#ffd6d6;border:1px solid #b75c6d;white-space:pre-wrap}.error.show{display:block}@media(max-width:700px){.shell{padding:3px}.top,.bottom{padding:7px}.subtitle{display:none}.badge{font-size:10px}input{width:65px}}
-</style></head><body><div class="shell"><header class="top"><a href="../../">INSTANTLAB</a><span>›</span><a href="../">experiments</a><span>›</span><strong>002 / the last garden</strong></header><main class="stage" id="stage"><div class="badge">THE LAST GARDEN · A LITTLE WORLD, STILL ALIVE</div><div id="error" class="error" role="alert"></div></main><footer class="bottom"><span class="subtitle">drag to orbit · scroll to zoom · watch the light change</span><div class="controls"><label>시간 <input id="time" type="range" min="0" max="1" value=".76" step=".01"></label><label>바람 <input id="wind" type="range" min="0" max="2" value="1" step=".1"></label><button id="auto">⏸ 자동 시간</button><button id="orbit">⏸ 자동 회전</button><button id="reset">↺ 초기화</button><button id="full">전체 화면</button></div></footer></div>
+:root{color-scheme:dark;background:#080b09;color:#c6d0c8;font:14px/1.7 Consolas,"Cascadia Mono","Courier New",monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+.shell{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#080b09}
+.top,.bottom{display:flex;align-items:center;gap:12px;padding:12px clamp(12px,3vw,30px);background:#080b09}
+.top{border-bottom:1px solid #354238;flex-wrap:wrap}
+.top a{color:#dce6df;text-decoration:none;border-bottom:1px solid #7d9c86}
+.top a:hover{color:#a4e5b5}.brand-mark,.prompt{color:#90d5a5}
+.top strong{font-weight:normal;color:#e4ece6}.muted,.subtitle{color:#82968a}
+.stage{position:relative;min-height:0;overflow:hidden;background:#080b09}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.bottom{border-top:1px solid #354238;justify-content:space-between;min-height:52px}
+button{border:1px solid #354238;background:#0c120e;color:#dce6df;padding:7px 12px;font:inherit;cursor:pointer}
+button:hover,button[aria-expanded="true"]{border-color:#90d5a5;color:#a4e5b5}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #90d5a5;outline-offset:3px}
+input{width:100%;accent-color:#90d5a5}
+.badge{position:absolute;left:clamp(12px,3vw,30px);top:16px;pointer-events:none;color:#a3b8a8;letter-spacing:.12em;font-size:12px;text-shadow:0 1px 3px #080b09}
+.error{display:none;position:absolute;left:10%;right:10%;top:35%;padding:22px;background:#301a28;color:#ffd6d6;border:1px solid #b75c6d;white-space:pre-wrap}.error.show{display:block}
+.panel{position:absolute;z-index:5;right:clamp(12px,3vw,30px);bottom:68px;width:min(350px,calc(100vw - 24px));max-height:min(540px,calc(100dvh - 145px));overflow:auto;background:#080b09f2;border:1px solid #354238;box-shadow:0 12px 36px #0008;padding:18px}
+.panel[hidden]{display:none}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #354238}
+.panel-head h2{font:inherit;margin:0;color:#90d5a5}.panel-head button{padding:2px 9px}
+.panel p{margin:14px 0 6px}.panel label{display:grid;gap:6px;margin-top:16px}
+.panel .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
+.panel .actions button{padding:8px 4px}
+.panel .hint{font-size:12px;color:#82968a}
+@media(max-width:700px){:root{font-size:12px}.top,.bottom{padding:9px 12px}.subtitle{font-size:11px}.badge{font-size:10px;max-width:85%}.panel{bottom:57px;max-height:calc(100dvh - 130px)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style></head><body><div class="shell">
+<header class="top"><span class="brand-mark" aria-hidden="true">✳</span><a href="../../">INSTANTLAB</a><span class="muted">/</span><a href="../../">experiments</a><span class="muted">/</span><strong>002 / the last garden</strong></header>
+<main class="stage" id="stage"><div class="badge">THE LAST GARDEN · A LITTLE WORLD, STILL ALIVE</div><div id="error" class="error" role="alert"></div></main>
+<footer class="bottom"><span class="subtitle">[ drag: orbit · scroll: zoom · time: automatic ]</span><button id="panel-toggle" aria-expanded="false" aria-controls="control-panel">[ 제어판 + ]</button></footer>
+<aside id="control-panel" class="panel" aria-label="The Last Garden 제어판" hidden>
+<div class="panel-head"><h2>C:\\INSTANTLAB&gt; controls</h2><button id="panel-close" aria-label="제어판 닫기">×</button></div>
+<p class="hint">002 / THE LAST GARDEN</p>
+<label for="time">TIME / 시간<input id="time" type="range" min="0" max="1" value=".76" step=".01"></label>
+<label for="wind">WIND / 바람<input id="wind" type="range" min="0" max="2" value="1" step=".1"></label>
+<div class="actions"><button id="auto">⏸ 자동 시간</button><button id="orbit">⏸ 자동 회전</button><button id="reset">↺ 초기화</button><button id="full">전체 화면</button></div>
+<p class="hint">drag to orbit · scroll to zoom</p>
+</aside></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const stage=document.getElementById('stage'),err=document.getElementById('error');
+const panel=document.getElementById('control-panel'),toggle=document.getElementById('panel-toggle'),closePanel=document.getElementById('panel-close');
+function setPanel(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'[ 제어판 − ]':'[ 제어판 + ]';if(open)closePanel.focus();else toggle.focus();}
+toggle.addEventListener('click',()=>setPanel(panel.hidden));
+closePanel.addEventListener('click',()=>setPanel(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)setPanel(false);});
+
 function fail(e){err.textContent='장면을 시작하지 못했습니다.\n'+(e?.message||e)+'\n인터넷 연결과 브라우저 콘솔을 확인해 주세요.';err.classList.add('show');console.error(e);}
 try{
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b18);scene.fog=new THREE.FogExp2(0x0b1424,.018);
