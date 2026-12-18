@@ -21,3 +21,13 @@
 - **What failed:**
 - **How it was fixed:**
 - **Next iteration:**
+
+## 002 — The Last Garden (2026-12-18)
+
+**Goal:** A self-contained floating garden with a procedural tree, plants, fireflies, orbiting camera, and a day/night cycle.
+
+**Technology:** Three.js ES module from jsDelivr; procedural meshes in JavaScript.
+
+**Current status:** First source version uploaded. Browser rendering has **not** been verified. Requires internet for the Three.js CDN.
+
+**Next:** Test via Go Live, inspect the scene and browser console, then iterate based on observed behavior and performance.
