@@ -39,3 +39,5 @@
 **Glow and foliage refinement (2026-12-18):** Screenshot revealed a hard-edged rectangular glow caused by a sprite without a soft alpha texture. Replaced it with a generated radial-gradient CanvasTexture; reduced leaf size, brightened leaf variation, and added subtle emissive fill for night lighting. Changes pushed; browser validation pending.
 
 **Terrain iteration (2026-12-18):** Replaced the flat grass disk with a radial indexed terrain mesh (24 rings × 78 segments), using a shared height function for the tree, grass, flowers and mushrooms. Lowered the underlying cliff slightly. GitHub source updated; browser appearance and edge intersections remain unverified. Next: inspect terrain and cliff seam from multiple angles.
+
+**Cliff seam revision (2026-12-18):** Based on user day/night screenshots, replaced the separate cylinder cliff with a tapered radial cliff mesh whose top ring follows the exact terrain perimeter and height. Goal: eliminate the thick detached grass-plate silhouette while retaining low-poly character. Code committed; actual browser appearance, normals and performance still need visual verification from multiple angles.
