@@ -34,3 +34,7 @@ The second pass adds uneven island edges, extra hanging rocks, vines, drifting p
 ## Tree-detail iteration
 
 The tree now uses curved-looking segmented trunk geometry, branching twigs, and 1,700 individually positioned leaves rendered with `THREE.InstancedMesh` (rather than 1,700 separate draw calls). Leaf movement updates instance transforms each frame. This revision still needs a real-browser visual and performance check.
+
+## Glow and foliage refinement
+
+The background glow now uses a procedurally generated transparent radial-gradient texture rather than an untextured square sprite. Leaf size, color variation and night fill light were adjusted. Browser appearance and performance still require verification.
