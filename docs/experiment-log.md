@@ -37,3 +37,5 @@
 **Tree-detail iteration (2026-12-18):** Replaced the nine large canopy blobs with tapered trunk segments, branching limbs and 1,700 instanced individual leaves. Leaves sway gently. Existing garden controls retained. Uploaded to GitHub; browser appearance and performance remain unverified.
 
 **Glow and foliage refinement (2026-12-18):** Screenshot revealed a hard-edged rectangular glow caused by a sprite without a soft alpha texture. Replaced it with a generated radial-gradient CanvasTexture; reduced leaf size, brightened leaf variation, and added subtle emissive fill for night lighting. Changes pushed; browser validation pending.
+
+**Terrain iteration (2026-12-18):** Replaced the flat grass disk with a radial indexed terrain mesh (24 rings × 78 segments), using a shared height function for the tree, grass, flowers and mushrooms. Lowered the underlying cliff slightly. GitHub source updated; browser appearance and edge intersections remain unverified. Next: inspect terrain and cliff seam from multiple angles.
