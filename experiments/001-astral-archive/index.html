@@ -87,12 +87,14 @@ void main(){
   float distance=visibleDist*(.20+float(k)*.29);
   vec3 q=ro+rd*distance;
   float cellZ=mod(q.z+4.,10.)-5.;
-  // Crystal lanterns hang near y=1; their glow falls toward the floor.
-  float aisle=exp(-pow((abs(q.x)-2.15)/.60,2.));
-  float column=exp(-pow(cellZ/.80,2.));
-  float belowCrystal=1.-smoothstep(.65,1.2,q.y);
-  float aboveFloor=smoothstep(-2.75,-2.25,q.y);
-  float beam=aisle*column*belowCrystal*aboveFloor;
+  // Soft cones expand from each hanging crystal toward the floor.
+  float down=clamp(1.-q.y,0.,3.7);
+  float radius=.22+down*.23;
+  float radial=length(vec2(abs(q.x)-2.15,cellZ));
+  float cone=1.-smoothstep(radius*.38,radius,radial);
+  float belowCrystal=1.-smoothstep(.82,1.05,q.y);
+  float aboveFloor=smoothstep(-2.78,-2.35,q.y);
+  float beam=cone*belowCrystal*aboveFloor;
   shaft+=beam/(1.+distance*.075);
   vec3 grain=floor(q*vec3(3.5,3.5,3.5)+vec3(0.,u_time*.13,0.));
   float seed=hash(dot(grain,vec3(1.,57.,113.)));
