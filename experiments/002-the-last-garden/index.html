@@ -159,6 +159,22 @@ for(let i=0;i<8;i++){
   limb(rootPoints[j],rootPoints[j+1],.13*(1-f)+.018,.13*(1-(j+1)/4)+.008,world);
  }
 }
+// A quiet, half-buried stepping-stone trail approaches the bench from the island edge.
+// Keep stones low and irregular so the tree remains the focal point.
+const pathStoneMats=[mat(0x686a61),mat(0x777568),mat(0x555e54),mat(0x777d71)];
+for(let i=0;i<9;i++){
+ const f=i/8;
+ const x=3.83-1.12*f+.12*Math.sin(f*Math.PI*2)+(.5-rand(i+9400))*.13;
+ const z=3.18-1.46*f+.16*Math.sin(f*Math.PI*1.5)+(.5-rand(i+9500))*.13;
+ const height=.105+rand(i+9600)*.085;
+ const radius=.21+rand(i+9700)*.12;
+ const stone=mesh(new THREE.CylinderGeometry(radius*.95,radius*1.09,height,5+i%3,1),pathStoneMats[i%pathStoneMats.length]);
+ stone.position.set(x,terrain(x,z)+height*.16,z);
+ stone.rotation.y=rand(i+9800)*Math.PI*2;
+ stone.rotation.x=(rand(i+9900)-.5)*.11;
+ stone.rotation.z=(rand(i+10000)-.5)*.12;
+ stone.scale.z=.72+rand(i+10100)*.45;
+}
 // A weathered, empty bench quietly suggests someone once visited this island.
 const bench=new THREE.Group();world.add(bench);
 const benchWood=mat(0x57483e),benchEdge=mat(0x776151);
