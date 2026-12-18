@@ -35,3 +35,5 @@
 **Visual iteration (2026-12-18):** Refined cliff silhouette with uneven terrain and hanging stones; added trailing vines, drifting petals, brighter stars and subtle atmospheric halo. Source updated; browser verification of these changes is pending.
 
 **Tree-detail iteration (2026-12-18):** Replaced the nine large canopy blobs with tapered trunk segments, branching limbs and 1,700 instanced individual leaves. Leaves sway gently. Existing garden controls retained. Uploaded to GitHub; browser appearance and performance remain unverified.
+
+**Glow and foliage refinement (2026-12-18):** Screenshot revealed a hard-edged rectangular glow caused by a sprite without a soft alpha texture. Replaced it with a generated radial-gradient CanvasTexture; reduced leaf size, brightened leaf variation, and added subtle emissive fill for night lighting. Changes pushed; browser validation pending.
