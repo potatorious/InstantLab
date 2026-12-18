@@ -53,3 +53,5 @@
 **Garden grass variation (2026-12-18):** Repositioned the shared triangular grass-blade geometry so blades originate at ground level; introduced independent width/height variation and stronger resting tilt, preserving existing wind animation and 320-blade loop. Flower patches remain as previously implemented. Visual output and performance not yet browser-verified.
 
 **Garden storytelling detail — bench (2026-12-18):** Added a small unoccupied, weathered wooden bench near the tree, assembled from simple low-poly plank and leg meshes. Its height follows the local terrain and it has a subtle tilt. No new dependencies or controls. Browser appearance, terrain contact and composition remain to be checked visually.
+
+**Garden paired foliage experiment (2026-12-18):** Kept the existing trunk, branches, 1,700 instanced leaves and wind animation, but distributed leaves in 850 paired sprays around twig tips. Pairs share a center, offset laterally, and lean outward to reduce upright fruit-like silhouettes. Source updated; canopy appearance and animation remain unverified in browser. Compare day/night screenshots and revert via Git history if it becomes too regular.
