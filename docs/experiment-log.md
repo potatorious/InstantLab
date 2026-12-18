@@ -31,3 +31,5 @@
 **Current status:** First source version uploaded. Browser rendering has **not** been verified. Requires internet for the Three.js CDN.
 
 **Next:** Test via Go Live, inspect the scene and browser console, then iterate based on observed behavior and performance.
+
+**Visual iteration (2026-12-18):** Refined cliff silhouette with uneven terrain and hanging stones; added trailing vines, drifting petals, brighter stars and subtle atmospheric halo. Source updated; browser verification of these changes is pending.
