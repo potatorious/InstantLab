@@ -51,3 +51,5 @@
 **Garden leaf variation (2026-12-18):** Added deterministic per-leaf width, length, and resting tilt to the existing 1,700 instanced leaves, keeping the same mesh count and animation controls. Intended to vary canopy silhouette without extra draw calls. Browser appearance and frame rate remain unverified.
 
 **Garden grass variation (2026-12-18):** Repositioned the shared triangular grass-blade geometry so blades originate at ground level; introduced independent width/height variation and stronger resting tilt, preserving existing wind animation and 320-blade loop. Flower patches remain as previously implemented. Visual output and performance not yet browser-verified.
+
+**Garden storytelling detail — bench (2026-12-18):** Added a small unoccupied, weathered wooden bench near the tree, assembled from simple low-poly plank and leg meshes. Its height follows the local terrain and it has a subtle tilt. No new dependencies or controls. Browser appearance, terrain contact and composition remain to be checked visually.
