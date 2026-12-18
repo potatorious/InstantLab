@@ -148,8 +148,21 @@ for(let i=0;i<8;i++){
 }
 const blades=[],fireflies=[],flowers=[],mushroomLights=[];
 const flowerPalette=[mat(0xf0c5dd),mat(0xe9d69d),mat(0xc4b7ee)];
-const bladeGeo=new THREE.ConeGeometry(.075,.52,3);
-for(let i=0;i<320;i++){const a=rand(i+200)*Math.PI*2,r=Math.sqrt(rand(i+400))*5.25,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x+.5,z)<.85)continue;const b=mesh(bladeGeo,i%5===0?leafLight:grass);b.position.set(x,terrain(x,z)+.20*b.scale.y,z);b.rotation.z=(rand(i+500)-.5)*.65;b.rotation.y=rand(i+600)*6.28;b.scale.setScalar(.5+rand(i+700)*1.2);b.position.y=terrain(x,z)+.22*b.scale.y;blades.push({mesh:b,phase:rand(i+900)*6.28,base:b.rotation.z});}
+// Narrow, uneven grass tufts replace identical upright cones.
+const bladeGeo=new THREE.ConeGeometry(.055,.64,3);
+bladeGeo.translate(0,.32,0); // Put each blade's base at the ground.
+for(let i=0;i<320;i++){
+ const a=rand(i+200)*Math.PI*2,r=Math.sqrt(rand(i+400))*5.25;
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(Math.hypot(x+.5,z)<.85)continue;
+ const b=mesh(bladeGeo,i%5===0?leafLight:grass);
+ const height=.36+rand(i+700)*.9,width=.55+rand(i+701)*.8;
+ b.scale.set(width,height,width);
+ b.position.set(x,terrain(x,z)-.025,z);
+ b.rotation.y=rand(i+600)*Math.PI*2;
+ b.rotation.z=(rand(i+500)-.5)*.9;
+ blades.push({mesh:b,phase:rand(i+900)*Math.PI*2,base:b.rotation.z});
+}
 // Flowers grow in irregular patches.
 for(let patch=0;patch<5;patch++){
  const a=rand(patch+101)*Math.PI*2,r=1.7+rand(patch+103)*2.5,cx=Math.cos(a)*r,cz=Math.sin(a)*r;
