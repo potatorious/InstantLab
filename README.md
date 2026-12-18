@@ -8,7 +8,7 @@ A public playground for browser graphics, creative coding, tiny utilities, and A
 
 | ID | Experiment | Technology | Status |
 | --- | --- | --- | --- |
-| 001 | Astral Archive | WebGL / GLSL / JavaScript | Source uploaded; repository copy awaiting browser test |
+| 001 | Astral Archive | WebGL / GLSL / JavaScript | Source uploaded; repository copy awaiting browser test |\n| 002 | [The Last Garden](experiments/002-the-last-garden/) | Three.js / JavaScript | First prototype; browser test pending |
 
 Experiments live in their own folders under `experiments/` so they can be tested independently. Each experiment should have an `index.html` and a short `README.md` with run instructions.
 
