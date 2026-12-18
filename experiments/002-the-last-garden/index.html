@@ -112,17 +112,30 @@ const leafGeometry=new THREE.SphereGeometry(.115,5,4);leafGeometry.scale(.65,1.0
 const leafCount=1700,leafInstances=new THREE.InstancedMesh(leafGeometry,leafMat,leafCount);
 leafInstances.instanceMatrix.setUsage(THREE.DynamicDrawUsage);canopy.add(leafInstances);
 const dummy=new THREE.Object3D(),leafData=[];
-for(let i=0;i<leafCount;i++){const tip=twigTips[Math.floor(rand(i+6100)*twigTips.length)];const a=rand(i+6200)*Math.PI*2,r=Math.sqrt(rand(i+6300))*.75;
-const x=tip.x+Math.cos(a)*r,y=tip.y+(rand(i+6400)-.5)*.8,z=tip.z+Math.sin(a)*r;
-const scale=.60+rand(i+6500)*.95,phase=rand(i+6600)*Math.PI*2;
-// A single instanced geometry stays efficient while individual scales create varied silhouettes.
-const shape=rand(i+7200),width=shape<.23?.63:shape<.55?.83:1.12;
-const length=shape<.23?1.35:shape<.55?1.12:.84;
-const tilt=(rand(i+7300)-.5)*.9;
-leafData.push({x,y,z,scale,phase,width,length,tilt});
-dummy.position.set(x,y,z);dummy.rotation.set(tilt,phase,tilt*.55);
-dummy.scale.set(scale*width,scale*length,scale*(.8+width*.2));dummy.updateMatrix();leafInstances.setMatrixAt(i,dummy.matrix);
-leafInstances.setColorAt(i,new THREE.Color().setHSL(.37+rand(i+6900)*.11,.27+rand(i+7000)*.18,.39+rand(i+7100)*.22));}
+// Leaves grow as paired sprays around twig tips, not random upright fruit-like dots.
+for(let i=0;i<leafCount;i++){
+ const pair=Math.floor(i/2),side=i%2===0?-1:1;
+ const tip=twigTips[Math.floor(rand(pair+6100)*twigTips.length)];
+ const a=rand(pair+6200)*Math.PI*2,r=Math.sqrt(rand(pair+6300))*.67;
+ const centerX=tip.x+Math.cos(a)*r,centerY=tip.y+(rand(pair+6400)-.5)*.64;
+ const centerZ=tip.z+Math.sin(a)*r;
+ const direction=a+(rand(pair+7400)-.5)*1.2;
+ const spread=.085+rand(pair+7500)*.11;
+ const x=centerX+Math.cos(direction+Math.PI/2)*spread*side;
+ const y=centerY-.045-Math.abs(side)*rand(pair+7600)*.035;
+ const z=centerZ+Math.sin(direction+Math.PI/2)*spread*side;
+ const scale=.62+rand(i+6500)*.78,phase=rand(i+6600)*Math.PI*2;
+ const shape=rand(i+7200),width=shape<.23?.60:shape<.55?.80:1.05;
+ const length=shape<.23?1.30:shape<.55?1.10:.87;
+ // Tilt sideways and down; pairs point away from their shared twig center.
+ const tilt=side*(.40+rand(i+7300)*.35);
+ const yaw=direction+side*.30;
+ leafData.push({x,y,z,scale,phase,width,length,tilt,yaw});
+ dummy.position.set(x,y,z);dummy.rotation.set(tilt,yaw,tilt*.55);
+ dummy.scale.set(scale*width,scale*length,scale*(.8+width*.2));dummy.updateMatrix();
+ leafInstances.setMatrixAt(i,dummy.matrix);
+ leafInstances.setColorAt(i,new THREE.Color().setHSL(.37+rand(i+6900)*.11,.27+rand(i+7000)*.18,.39+rand(i+7100)*.22));
+}
 leafInstances.instanceMatrix.needsUpdate=true;leafInstances.instanceColor.needsUpdate=true;
 // Hanging roots and small cliff stones break up the silhouette.
 for(let i=0;i<28;i++){const a=rand(i+3100)*Math.PI*2,r=2.0+rand(i+3200)*2.6;const stone=mesh(new THREE.IcosahedronGeometry(.25+rand(i+3300)*.48,0),i%4===0?rock:soil);stone.position.set(Math.cos(a)*r,-2.5-rand(i+3400)*1.1,Math.sin(a)*r);stone.scale.set(.7,1.3+rand(i+3500),.8);}
@@ -220,7 +233,7 @@ document.getElementById('reset').addEventListener('click',()=>{angle=.65;elevati
 document.getElementById('full').addEventListener('click',async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('.shell').requestFullscreen();});
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w===0||h===0)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 window.addEventListener('resize',resize);resize();
-const clock=new THREE.Clock();let t=0;function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(!document.hidden){t+=dt;if(autoTime){phase=(phase+dt*.007)%1;document.getElementById('time').value=phase;}if(autoOrbit&&!drag)angle+=dt*.045;const daylight=.5+.5*Math.sin(phase*Math.PI*2-Math.PI*.5);scene.background.setRGB(.012+.12*daylight,.018+.18*daylight,.043+.25*daylight);scene.fog.color.copy(scene.background);ambient.intensity=.6+daylight*1.8;sun.intensity=.15+daylight*3.5;sun.position.set(Math.cos(phase*Math.PI*2)*9,Math.sin(phase*Math.PI*2)*12,5);moon.intensity=12+(1-daylight)*22;moonRim.intensity=.08+(1-daylight)*.52;leafMat.emissiveIntensity=.12+(1-daylight)*.35;renderer.toneMappingExposure=.92+daylight*.43;halo.material.opacity=.14+(1-daylight)*.19;mushroom.emissiveIntensity=.25+(1-daylight)*1.7;cap.emissiveIntensity=.1+(1-daylight)*1.2;for(const light of mushroomLights)light.intensity=(1-daylight)*.85;for(const b of branchSway){b.mesh.quaternion.copy(b.base);b.mesh.rotateZ((Math.sin(t*.65+b.phase)*.009+Math.sin(t*.31+b.phase*1.7)*.006)*b.weight*wind);}canopy.rotation.z=Math.sin(t*.5)*.012*wind;canopy.rotation.x=Math.cos(t*.4)*.009*wind;for(let i=0;i<leafCount;i++){const l=leafData[i];dummy.position.set(l.x+Math.sin(t*1.2+l.phase)*.025*wind,l.y+Math.cos(t*.9+l.phase)*.018*wind,l.z);dummy.rotation.set(l.tilt+Math.sin(t*.8+l.phase)*.16*wind,l.phase,l.tilt*.55+Math.cos(t*1.1+l.phase)*.2*wind);dummy.scale.set(l.scale*l.width,l.scale*l.length,l.scale*(.8+l.width*.2));dummy.updateMatrix();leafInstances.setMatrixAt(i,dummy.matrix);}leafInstances.instanceMatrix.needsUpdate=true;for(const b of blades)b.mesh.rotation.z=b.base+Math.sin(t*1.6+b.phase)*.07*wind;for(const v of vines)v.mesh.rotation.z=Math.sin(t*.7+v.phase)*.1*wind;for(const p of petals){p.mesh.position.y-=dt*(.11+.05*Math.sin(p.phase));p.mesh.position.x+=Math.sin(t*.7+p.phase)*dt*.13*wind;p.mesh.rotation.y+=dt*.3;if(p.mesh.position.y<-.1)p.mesh.position.y=4.5;}for(const f of fireflies){const a=t*f.speed+f.phase;f.mesh.position.set(Math.cos(a)*f.r, f.y+Math.sin(t*1.1+f.phase)*.35,Math.sin(a)*f.r);f.mesh.material=glowMat;}glowMat.color.setRGB(.5+.35*(1-daylight),.95,.7);setCamera();renderer.render(scene,camera);}}
+const clock=new THREE.Clock();let t=0;function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(!document.hidden){t+=dt;if(autoTime){phase=(phase+dt*.007)%1;document.getElementById('time').value=phase;}if(autoOrbit&&!drag)angle+=dt*.045;const daylight=.5+.5*Math.sin(phase*Math.PI*2-Math.PI*.5);scene.background.setRGB(.012+.12*daylight,.018+.18*daylight,.043+.25*daylight);scene.fog.color.copy(scene.background);ambient.intensity=.6+daylight*1.8;sun.intensity=.15+daylight*3.5;sun.position.set(Math.cos(phase*Math.PI*2)*9,Math.sin(phase*Math.PI*2)*12,5);moon.intensity=12+(1-daylight)*22;moonRim.intensity=.08+(1-daylight)*.52;leafMat.emissiveIntensity=.12+(1-daylight)*.35;renderer.toneMappingExposure=.92+daylight*.43;halo.material.opacity=.14+(1-daylight)*.19;mushroom.emissiveIntensity=.25+(1-daylight)*1.7;cap.emissiveIntensity=.1+(1-daylight)*1.2;for(const light of mushroomLights)light.intensity=(1-daylight)*.85;for(const b of branchSway){b.mesh.quaternion.copy(b.base);b.mesh.rotateZ((Math.sin(t*.65+b.phase)*.009+Math.sin(t*.31+b.phase*1.7)*.006)*b.weight*wind);}canopy.rotation.z=Math.sin(t*.5)*.012*wind;canopy.rotation.x=Math.cos(t*.4)*.009*wind;for(let i=0;i<leafCount;i++){const l=leafData[i];dummy.position.set(l.x+Math.sin(t*1.2+l.phase)*.025*wind,l.y+Math.cos(t*.9+l.phase)*.018*wind,l.z);dummy.rotation.set(l.tilt+Math.sin(t*.8+l.phase)*.16*wind,l.yaw,l.tilt*.55+Math.cos(t*1.1+l.phase)*.2*wind);dummy.scale.set(l.scale*l.width,l.scale*l.length,l.scale*(.8+l.width*.2));dummy.updateMatrix();leafInstances.setMatrixAt(i,dummy.matrix);}leafInstances.instanceMatrix.needsUpdate=true;for(const b of blades)b.mesh.rotation.z=b.base+Math.sin(t*1.6+b.phase)*.07*wind;for(const v of vines)v.mesh.rotation.z=Math.sin(t*.7+v.phase)*.1*wind;for(const p of petals){p.mesh.position.y-=dt*(.11+.05*Math.sin(p.phase));p.mesh.position.x+=Math.sin(t*.7+p.phase)*dt*.13*wind;p.mesh.rotation.y+=dt*.3;if(p.mesh.position.y<-.1)p.mesh.position.y=4.5;}for(const f of fireflies){const a=t*f.speed+f.phase;f.mesh.position.set(Math.cos(a)*f.r, f.y+Math.sin(t*1.1+f.phase)*.35,Math.sin(a)*f.r);f.mesh.material=glowMat;}glowMat.color.setRGB(.5+.35*(1-daylight),.95,.7);setCamera();renderer.render(scene,camera);}}
 frame();
 }catch(e){fail(e);}
 </script></body></html>
