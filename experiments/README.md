@@ -12,4 +12,4 @@ Recommended contents:
 └── README.md
 ```
 
-Keep dependencies local to each experiment. The first planned entry is **001 — Astral Archive**; its source files have not yet been uploaded to this repository.
+Keep dependencies local to each experiment. The first experiment, **001 — Astral Archive**, is available in [001-astral-archive](001-astral-archive/).
