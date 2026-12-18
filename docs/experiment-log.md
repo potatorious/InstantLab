@@ -47,3 +47,5 @@
 **Tree-root and branch-motion refinement (2026-12-18):** Replaced straight, star-like exposed roots with four-segment curved roots that follow terrain height and taper below the soil at their tips. Added individual weight and layered slow oscillation to outer-branch motion while retaining the existing leaf animation and wind control. Source committed; visual appearance and runtime remain unverified in a browser.
 
 **Garden moon rim lighting (2026-12-18):** Added a dim blue directional backlight aimed at the tree, strongest at night and almost absent by day. Existing point moonlight and night atmosphere retained. Source-only change; browser appearance, leaf highlights and lighting balance still require screenshot review.
+
+**Garden leaf variation (2026-12-18):** Added deterministic per-leaf width, length, and resting tilt to the existing 1,700 instanced leaves, keeping the same mesh count and animation controls. Intended to vary canopy silhouette without extra draw calls. Browser appearance and frame rate remain unverified.
