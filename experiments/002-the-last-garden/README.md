@@ -30,3 +30,7 @@ Source uploaded on 2026-12-18. **Not yet tested in a real browser.** Please insp
 ## Visual iteration
 
 The second pass adds uneven island edges, extra hanging rocks, vines, drifting petals, more visible stars and a subtle background halo. These changes are **not yet browser-verified**.
+
+## Tree-detail iteration
+
+The tree now uses curved-looking segmented trunk geometry, branching twigs, and 1,700 individually positioned leaves rendered with `THREE.InstancedMesh` (rather than 1,700 separate draw calls). Leaf movement updates instance transforms each frame. This revision still needs a real-browser visual and performance check.
