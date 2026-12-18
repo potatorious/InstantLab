@@ -126,6 +126,19 @@ const streamMat=new THREE.MeshStandardMaterial({color:0x4b9ca4,roughness:.24,met
 const streamWater=mesh(streamGeo,streamMat);
 streamWater.renderOrder=1;
 const streamRestY=Array.from({length:streamVerts.length/3},(_,i)=>streamVerts[i*3+1]);
+// Sparse, weathered pebbles soften the creek banks without hiding the water.
+const creekPebbleMats=[mat(0x666b67),mat(0x858477),mat(0x4d605a),mat(0x77746b)];
+for(let i=0;i<34;i++){
+ const z=-2.38+rand(i+11000)*4.76;
+ const side=i%2===0?-1:1;
+ const offset=.30+rand(i+11100)*.23;
+ const x=streamX(z)+side*offset;
+ const size=.075+Math.pow(rand(i+11200),2)*.15;
+ const pebble=mesh(new THREE.DodecahedronGeometry(size,0),creekPebbleMats[i%creekPebbleMats.length]);
+ pebble.position.set(x,terrain(x,z)+size*.25,z);
+ pebble.scale.set(.9+rand(i+11300)*.6,.36+rand(i+11400)*.35,.8+rand(i+11500)*.7);
+ pebble.rotation.set((rand(i+11600)-.5)*.35,rand(i+11700)*Math.PI*2,(rand(i+11800)-.5)*.3);
+}
 // Procedural tree: tapered curved trunk, branching limbs, and instanced leaves.
 const tree=new THREE.Group();tree.position.set(-.45,terrain(-.45,.1)-.12,.1);world.add(tree);
 const canopy=new THREE.Group();tree.add(canopy);
