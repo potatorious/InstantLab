@@ -33,3 +33,5 @@
 **Next:** Test via Go Live, inspect the scene and browser console, then iterate based on observed behavior and performance.
 
 **Visual iteration (2026-12-18):** Refined cliff silhouette with uneven terrain and hanging stones; added trailing vines, drifting petals, brighter stars and subtle atmospheric halo. Source updated; browser verification of these changes is pending.
+
+**Tree-detail iteration (2026-12-18):** Replaced the nine large canopy blobs with tapered trunk segments, branching limbs and 1,700 instanced individual leaves. Leaves sway gently. Existing garden controls retained. Uploaded to GitHub; browser appearance and performance remain unverified.
