@@ -11,7 +11,7 @@
 - Version 2 initially displayed a black scene. Browser console reported `Cannot read properties of null (reading 'addEventListener')`.
 - After correcting the missing UI event target, the scene rendered and animated in the user's browser. The corridor, columns, floating crystals, and interface were visible.
 
-**Next:** Upload the verified source as `experiments/001-astral-archive/`, then test directly from this repository. Performance and long-running stability remain unverified.
+**Next:** Test the uploaded copy directly from `experiments/001-astral-archive/`. Performance and long-running stability remain unverified.
 
 ## Template for future experiments
 
