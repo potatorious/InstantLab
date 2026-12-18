@@ -26,3 +26,7 @@ Three.js scene generated entirely in JavaScript, using simple meshes and seeded 
 ## Verification status
 
 Source uploaded on 2026-12-18. **Not yet tested in a real browser.** Please inspect the browser console and actual visuals before treating this as a stable release. In particular, GPU load, visual composition and long-running stability are unknown.
+
+## Visual iteration
+
+The second pass adds uneven island edges, extra hanging rocks, vines, drifting petals, more visible stars and a subtle background halo. These changes are **not yet browser-verified**.
