@@ -146,6 +146,26 @@ for(let i=0;i<8;i++){
   limb(rootPoints[j],rootPoints[j+1],.13*(1-f)+.018,.13*(1-(j+1)/4)+.008,world);
  }
 }
+// A weathered, empty bench quietly suggests someone once visited this island.
+const bench=new THREE.Group();world.add(bench);
+const benchWood=mat(0x57483e),benchEdge=mat(0x776151);
+const benchX=2.55,benchZ=1.15,benchY=terrain(benchX,benchZ);
+bench.position.set(benchX,benchY,benchZ);
+bench.rotation.y=-.38;
+function benchPart(w,h,d,x,y,z,material=benchWood){
+ const part=mesh(new THREE.BoxGeometry(w,h,d),material,bench);
+ part.position.set(x,y,z);return part;
+}
+// Slightly uneven planks, two supporting legs, and a low backrest.
+for(let i=0;i<3;i++)benchPart(1.12,.095,.19,0,.58,(i-1)*.215, i===1?benchEdge:benchWood);
+for(const x of [-.43,.43]){
+ benchPart(.12,.55,.13,x,.29,-.26);
+ benchPart(.12,.55,.13,x,.29,.26);
+ benchPart(.12,.85,.12,x,.94,-.29);
+}
+for(let i=0;i<2;i++)benchPart(1.12,.16,.085,0,.96+i*.26,-.30,i===0?benchWood:benchEdge);
+// Tiny worn details, without adding a large visual focal point.
+bench.rotation.z=.012;
 const blades=[],fireflies=[],flowers=[],mushroomLights=[];
 const flowerPalette=[mat(0xf0c5dd),mat(0xe9d69d),mat(0xc4b7ee)];
 // Narrow, uneven grass tufts replace identical upright cones.
