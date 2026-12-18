@@ -79,39 +79,34 @@ void main(){
   }
  }
  col+=bloom*vec3(.10,.24,.32)*u_glow;
- // Three sparse samples give the impression of vertical shafts and drifting dust.
- // Stop at the nearest surface so the effect does not shine through walls.
+ // Sample the visible camera ray at regular intervals; three sparse samples
+ // previously skipped most narrow cones and nearly all tiny dust particles.
  float shaft=0.,dust=0.;
  float visibleDist=min(t,FAR);
- for(int k=0;k<3;k++){
-  float distance=visibleDist*(.20+float(k)*.29);
+ for(int k=0;k<8;k++){
+  float distance=visibleDist*(float(k)+.5)/8.;
   vec3 q=ro+rd*distance;
   float cellZ=mod(q.z+4.,10.)-5.;
-  // Soft cones expand from each hanging crystal toward the floor.
   float down=clamp(1.-q.y,0.,3.7);
-  float radius=.22+down*.23;
+  float radius=.26+down*.25;
   float radial=length(vec2(abs(q.x)-2.15,cellZ));
-  float cone=1.-smoothstep(radius*.38,radius,radial);
-  float belowCrystal=1.-smoothstep(.82,1.05,q.y);
+  float cone=1.-smoothstep(radius*.30,radius,radial);
+  float belowCrystal=1.-smoothstep(.82,1.08,q.y);
   float aboveFloor=smoothstep(-2.78,-2.35,q.y);
   float beam=cone*belowCrystal*aboveFloor;
   shaft+=beam/(1.+distance*.075);
-  // Rare star-like motes drift slowly within the crystal's light cone.
-  vec3 dustCoord=q*vec3(3.0,3.0,3.0)+vec3(0.,u_time*.12,0.);
+  // Larger, sparse, softly glowing motes remain readable at low resolution.
+  vec3 dustCoord=q*2.4+vec3(0.,u_time*.10,0.);
   vec3 cell=floor(dustCoord);
   vec3 local=fract(dustCoord)-.5;
   float seed=hash(dot(cell,vec3(1.,57.,113.)));
-  vec3 moteCenter=vec3(
-   hash(seed*31.7)-.5,
-   hash(seed*67.3)-.5,
-   hash(seed*97.1)-.5
-  )*.55;
-  float mote=1.-smoothstep(.035,.16,length(local-moteCenter));
-  float twinkle=.65+.35*sin(u_time*.9+seed*6.283);
-  dust+=step(.985,seed)*mote*twinkle*beam/(1.+distance*.045);
+  vec3 moteCenter=vec3(hash(seed*31.7),hash(seed*67.3),hash(seed*97.1))*.48-.24;
+  float mote=1.-smoothstep(.10,.32,length(local-moteCenter));
+  float twinkle=.7+.3*sin(u_time*.85+seed*6.283);
+  dust+=step(.88,seed)*mote*twinkle*beam/(1.+distance*.045);
  }
- col+=shaft*vec3(.045,.105,.145)*u_glow;
- col+=dust*vec3(.38,.62,.75)*u_glow;
+ col+=shaft*vec3(.052,.12,.16)*u_glow;
+ col+=dust*vec3(.65,.88,1.0)*u_glow;
  float star=hash(floor(gl_FragCoord.x*1.31)+floor(gl_FragCoord.y*1.67)*173.);
  col+=(star>.9985?.075:0.)*(1.-smoothstep(0.,30.,t));
  col=col/(col+vec3(.65));col=pow(max(col,0.),vec3(.90));
