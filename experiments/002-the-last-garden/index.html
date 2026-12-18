@@ -236,7 +236,7 @@ bladeGeo.translate(0,.32,0); // Put each blade's base at the ground.
 for(let i=0;i<320;i++){
  const a=rand(i+200)*Math.PI*2,r=Math.sqrt(rand(i+400))*5.25;
  const x=Math.cos(a)*r,z=Math.sin(a)*r;
- if(Math.hypot(x+.5,z)<.85)continue;
+ if(Math.hypot(x+.5,z)<.85||streamCut(x,z)>.035)continue;
  const b=mesh(bladeGeo,i%5===0?leafLight:grass);
  const height=.36+rand(i+700)*.9,width=.55+rand(i+701)*.8;
  b.scale.set(width,height,width);
