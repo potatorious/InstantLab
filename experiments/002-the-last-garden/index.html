@@ -19,7 +19,27 @@ function mesh(geo,material,parent=world){const m=new THREE.Mesh(geo,material);pa
 function rand(n){let x=Math.sin(n*127.1+41.7)*43758.5453;return x-Math.floor(x);}
 function terrain(x,z){const r=Math.hypot(x,z);return .19+.22*Math.sin(x*.95+.4)*Math.cos(z*1.25)+.13*Math.sin(x*2.1+z*1.6)-.055*r+.15*Math.exp(-((x-2)**2+(z+1.5)**2)/3);}
 function edgeRadius(a){return 5.42*(1+.07*Math.sin(a*5)+.04*Math.cos(a*9));}
-const islandGeo=new THREE.CylinderGeometry(5.7,2.1,2.9,13,5);const ip=islandGeo.attributes.position;for(let i=0;i<ip.count;i++){const x=ip.getX(i),y=ip.getY(i),z=ip.getZ(i),a=Math.atan2(z,x),variation=1+.09*Math.sin(a*5)+.06*Math.cos(a*9);ip.setXYZ(i,x*variation+(rand(i+33)-.5)*.12,y+(rand(i+35)-.5)*.15,z*variation+(rand(i+34)-.5)*.12);}islandGeo.computeVertexNormals();const island=mesh(islandGeo,soil);island.position.y=-1.75;island.rotation.y=.18;
+// The cliff shares the grass rim, avoiding a separate floating green plate.
+const cliffSegments=78,cliffLevels=5,cliffVertices=[],cliffIndices=[];
+for(let j=0;j<=cliffLevels;j++){
+ const f=j/cliffLevels;
+ for(let i=0;i<=cliffSegments;i++){
+  const a=i/cliffSegments*Math.PI*2,edge=edgeRadius(a);
+  const radius=edge*(1-.49*f)+.10*Math.sin(a*11+f*7)*Math.sin(f*Math.PI);
+  const x=Math.cos(a)*radius,z=Math.sin(a)*radius;
+  const y=terrain(Math.cos(a)*edge,Math.sin(a)*edge)-f*(2.75+.32*Math.sin(a*7+1));
+  cliffVertices.push(x,y,z);
+ }
+}
+for(let j=0;j<cliffLevels;j++)for(let i=0;i<cliffSegments;i++){
+ const a=j*(cliffSegments+1)+i,b=a+cliffSegments+1;
+ cliffIndices.push(a,a+1,b,a+1,b+1,b);
+}
+const cliffGeo=new THREE.BufferGeometry();
+cliffGeo.setAttribute('position',new THREE.Float32BufferAttribute(cliffVertices,3));
+cliffGeo.setIndex(cliffIndices);cliffGeo.computeVertexNormals();
+const cliffMat=soil.clone();cliffMat.side=THREE.DoubleSide;
+mesh(cliffGeo,cliffMat);
 // Radial terrain mesh: each ring follows the same height function as the plants.
 const segments=78,rings=24,verts=[],uvs=[],indices=[];
 for(let j=0;j<=rings;j++){const f=j/rings;for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2,r=edgeRadius(a)*f,x=Math.cos(a)*r,z=Math.sin(a)*r;verts.push(x,terrain(x,z),z);uvs.push(x*.12,z*.12);}}
