@@ -85,7 +85,7 @@ void main(){
  float visibleDist=min(t,FAR);
  float horizontalSpeed=max(dot(rd.xz,rd.xz),.0001);
  for(int j=0;j<8;j++){
-  float lanternZ=(floor((ro.z+4.)/10.)+float(j))*10.-4.;
+  float lanternZ=(floor((ro.z+4.)/10.)+float(j))*10.+1.;
   for(int side=0;side<2;side++){
    float lanternX=side==0?-2.15:2.15;
    vec2 axis=vec2(lanternX,lanternZ);
