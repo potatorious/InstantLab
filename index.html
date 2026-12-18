@@ -24,6 +24,7 @@ section{margin-top:40px}
 .experiments th{font-weight:normal;color:#82968a;border-bottom:1px solid #354238;padding:5px 12px 7px 0}
 .experiments td{padding:9px 12px 9px 0;vertical-align:top;border-bottom:1px dotted #29372d}
 .experiments td:first-child{color:#90d5a5;width:65px}
+.experiments .revision{color:#90d5a5;white-space:nowrap}
 .experiments a,.link{color:#dce6df;text-decoration:none;border-bottom:1px solid #7d9c86}
 .experiments a:hover,.link:hover{color:#a4e5b5;border-color:#a4e5b5}
 a:focus-visible{outline:2px solid #a4e5b5;outline-offset:4px}
@@ -53,10 +54,10 @@ footer{margin-top:55px;color:#82968a;font-size:12px}
 <section aria-labelledby="list-title">
 <p class="command" id="list-title"><span class="prompt">C:\INSTANTLAB&gt;</span> dir experiments</p>
 <table class="experiments">
-<thead><tr><th scope="col">ID</th><th scope="col">NAME</th><th scope="col">STACK</th><th scope="col">AI MODEL / MODE</th></tr></thead>
+<thead><tr><th scope="col">ID</th><th scope="col">NAME</th><th scope="col">STACK</th><th scope="col">AI MODEL / MODE</th><th scope="col">REVISIONS</th></tr></thead>
 <tbody>
-<tr><td>001</td><td><a href="./experiments/001-astral-archive/">Astral Archive ↗</a></td><td>HTML · CSS · JavaScript · WebGL 1.0 · GLSL</td><td>GPT-6.2 Sol · Instant</td></tr>
-<tr><td>002</td><td><a href="./experiments/002-the-last-garden/">The Last Garden ↗</a></td><td>HTML · CSS · JavaScript · Three.js 0.170.0 · WebGL</td><td>GPT-6.2 Sol · Instant</td></tr>
+<tr><td>001</td><td><a href="./experiments/001-astral-archive/">Astral Archive ↗</a></td><td>HTML · CSS · JavaScript · WebGL 1.0 · GLSL</td><td>GPT-6.2 Sol · Instant</td><td class="revision" data-path="experiments/001-astral-archive/index.html" title="Commits after initial creation">…</td></tr>
+<tr><td>002</td><td><a href="./experiments/002-the-last-garden/">The Last Garden ↗</a></td><td>HTML · CSS · JavaScript · Three.js 0.170.0 · WebGL</td><td>GPT-6.2 Sol · Instant</td><td class="revision" data-path="experiments/002-the-last-garden/index.html" title="Commits after initial creation">…</td></tr>
 </tbody>
 </table>
 </section>
@@ -69,5 +70,25 @@ footer{margin-top:55px;color:#82968a;font-size:12px}
 <p>Curiosity is the point. // END OF OUTPUT</p>
 </footer>
 </main>
+<script>
+/* Count commits touching each experiment's main HTML file, excluding its creation. */
+async function loadRevisions(){
+ for(const cell of document.querySelectorAll('.revision')){
+  try{
+   const url=new URL('https://api.github.com/repos/potatorious/InstantLab/commits');
+   url.searchParams.set('path',cell.dataset.path);
+   url.searchParams.set('per_page','1');
+   const response=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});
+   if(!response.ok)throw new Error('GitHub API '+response.status);
+   const commits=await response.json();
+   const link=response.headers.get('Link')||'';
+   const last=link.match(/<[^>]*[?&]page=(\d+)[^>]*>;\s*rel="last"/);
+   const count=last?Number(last[1]):commits.length;
+   cell.textContent=String(Math.max(0,count-1)).padStart(2,'0');
+  }catch(error){cell.textContent='—';cell.title='Revision count temporarily unavailable';}
+ }
+}
+loadRevisions();
+</script>
 </body>
 </html>
