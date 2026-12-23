@@ -59,8 +59,19 @@ function resize(){
  const px=ox+col*cw,py=oy+row*ch,x=(px+cw/2-w/2)/scale,y=(py+ch/2-h/2)/scale;
  cells.push({px,py,x,y,r:Math.hypot(x,y),seed:hash(col,row),phase:hash(col+137,row+79)*tau});
  }
- // Point-mass thin-lens approximation, cached at grid resize.
- const stars=new Float32Array(cells.length),phases=new Float32Array(cells.length);
+ layout={cw,ch,cells,stars:new Float32Array(cells.length),phases:new Float32Array(cells.length),cols,rows,scale,ox,oy,starInc:null};dirty=true;
+}
+// Fixed distant celestial directions, independent of screen size and glyph density.
+const sky=Array.from({length:1800},(_,i)=>{
+ const z=2*hash(i,1901)-1,phi=tau*hash(i,1902),r=Math.sqrt(1-z*z);
+ return {x:r*Math.cos(phi),y:r*Math.sin(phi),z,phase:tau*hash(i,1903)};
+});
+function projectStars(inc){
+ if(layout.starInc===inc)return;
+ layout.starInc=inc;
+ const {cw,ch,cells,stars,phases,cols,rows,scale,ox,oy}=layout,w=canvas.width,h=canvas.height;
+ stars.fill(0);phases.fill(0);
+ const tilt=Math.asin(inc)-Math.asin(.27),cs=Math.cos(tilt),sn=Math.sin(tilt),focal=2.2;
  const einstein=.96,shadow=.72;
  function stamp(radius,angle,light,phase){
   const tx=Math.round((Math.cos(angle)*radius*scale+w/2-ox-cw/2)/cw),ty=Math.round((Math.sin(angle)*radius*scale+h/2-oy-ch/2)/ch);
@@ -68,8 +79,13 @@ function resize(){
   const j=ty*cols+tx;if(cells[j].r<=shadow||light<=stars[j])return;
   stars[j]=light;phases[j]=phase;
  }
- for(const c of cells){
-  if(c.seed<=.992||c.r<.0001)continue;
+ for(const star of sky){
+  const depth=star.z*cs+star.y*sn;
+  if(depth<=.05)continue;
+  const x=focal*star.x/depth,y=focal*(star.y*cs-star.z*sn)/depth;
+  const r=Math.hypot(x,y);
+  if(r<.0001||Math.abs(x)>w/(2*scale)+1.2||Math.abs(y)>h/(2*scale)+1.2)continue;
+  const c={x,y,r,phase:star.phase};
   const u=c.r/einstein,root=Math.sqrt(c.r*c.r+4*einstein*einstein);
   const primary=(root+c.r)/2,secondary=(root-c.r)/2;
   const angle=Math.atan2(c.y,c.x);
@@ -90,7 +106,6 @@ function resize(){
    }
   }
  }
- layout={cw,ch,cells,stars,phases,cols,rows,scale,ox,oy};dirty=true;
 }
 // Deterministic intermittent hot spots, with smooth onset and cooling.
 function flareAt(time,spin){
@@ -104,6 +119,7 @@ function flareAt(time,spin){
  return {radius,angle,envelope,width:.13+.13*p};
 }
 function render(){
+ projectStars(settings.inclination);
  const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
  const face=Math.max(0,Math.min(1,(inc-.27)/.38)),edgeView=Math.sqrt(1-inc*inc)/Math.sqrt(1-.27*.27);
  const flare=flareAt(clock,rotation);
