@@ -26,6 +26,11 @@ input{width:100%;accent-color:#90d5a5}
 .panel .hint{font-size:12px;color:#82968a}
 @media(max-width:700px){:root{font-size:12px}.top,.bottom{padding:9px 12px}.subtitle{font-size:11px}.badge{font-size:10px;max-width:85%}.panel{bottom:57px;max-height:calc(100dvh - 130px)}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+/* Keep controls readable on narrow screens without splitting button labels. */
+.bottom{flex-wrap:nowrap;gap:8px}.bottom .subtitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bottom button,.panel button{white-space:nowrap}.bottom button{flex-shrink:0}.panel label{min-width:0}.panel input{min-width:0}.panel .actions{grid-template-columns:repeat(2,minmax(0,1fr))}.panel .actions button{font-size:12px}
+@media(max-width:700px){.bottom .subtitle{display:none}.bottom{justify-content:flex-end}.panel{padding:12px;max-height:calc(100dvh - 130px)}}
+@media(max-width:340px){.panel .actions{grid-template-columns:1fr}}
 </style></head><body><div class="shell">
 <header class="top"><span class="brand-mark" aria-hidden="true">✳</span><a href="../../">INSTANTLAB</a><span class="muted">/</span><a href="../../">experiments</a><span class="muted">/</span><strong>002 / the last garden</strong></header>
 <main class="stage" id="stage"><div class="badge">THE LAST GARDEN · A LITTLE WORLD, STILL ALIVE</div><div id="error" class="error" role="alert"></div></main>
