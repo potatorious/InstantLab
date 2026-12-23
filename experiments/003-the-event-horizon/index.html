@@ -73,7 +73,13 @@ function render(){
  const omega=Math.pow(1.25/dr,1.5);
  const flowAngle=angle-rotation*.40*omega;
  const spiral=flowAngle*5+Math.log(dr)*15-inflow;
- const turbulence=.48+.24*Math.sin(spiral)+.16*Math.sin(flowAngle*11-dr*18)+.12*Math.sin(flowAngle*23+dr*32-inflow);
+ // Continuous, multi-scale flow distortion; no per-frame random flicker.
+ const warp=.20*Math.sin(flowAngle*3+dr*7+clock*.19)+.11*Math.sin(flowAngle*7-dr*11-clock*.27);
+ const eddy=flowAngle+warp;
+ const filament=.24*Math.sin(spiral+warp*5)+.16*Math.sin(eddy*11-dr*18)+.12*Math.sin(eddy*23+dr*32-inflow);
+ const cloud=.5+.5*Math.sin(eddy*4+dr*9+Math.sin(eddy*3-dr*5+clock*.31));
+ const knots=Math.pow(cloud,4)*(.5+.5*Math.sin(eddy*9-dr*14+clock*.43));
+ const turbulence=.44+filament*.86+.18*knots+.07*Math.sin(eddy*17+dr*25+clock*.23);
  const radial=Math.exp(-(dr-inner)*.95);
  const doppler=.68+.32*Math.cos(angle+.35);
  light+=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);
