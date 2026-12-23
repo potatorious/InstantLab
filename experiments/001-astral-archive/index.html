@@ -61,6 +61,18 @@ vec2 scene(vec3 p){
  }
  float path=box(vec3(p.x,p.y+2.74,0.),vec3(1.75,.065,200.));if(path<d){d=path;id=3.;}
  float stripe=box(vec3(abs(p.x)-1.58,p.y+2.66,0.),vec3(.025,.016,200.));if(stripe<d){d=stripe;id=5.;}
+ // A gateway halfway between regular bays, every 60 world units.
+ float gateZ=mod(p.z-6.+30.,60.)-30.;
+ if(abs(gateZ)-.65<d){
+  vec2 arch=vec2(p.x,p.y-.35);
+  float curve=abs(length(arch)-2.55)-.32;
+  float crown=max(max(curve,-arch.y),abs(gateZ)-.48);
+  float jamb=box(vec3(abs(p.x)-2.55,p.y+1.225,gateZ),vec3(.32,1.575,.48));
+  float foot=box(vec3(abs(p.x)-2.55,p.y+2.56,gateZ),vec3(.48,.24,.65));
+  float impost=box(vec3(abs(p.x)-2.55,p.y-.35,gateZ),vec3(.43,.13,.59));
+  float gate=min(min(crown,jamb),min(foot,impost));
+  if(gate<d){d=gate;id=10.;}
+ }
  return vec2(d,id);
 }
 vec3 normal(vec3 p){vec2 e=vec2(.008,0.);return normalize(vec3(scene(p+e.xyy).x-scene(p-e.xyy).x,scene(p+e.yxy).x-scene(p-e.yxy).x,scene(p+e.yyx).x-scene(p-e.yyx).x));}
@@ -126,7 +138,22 @@ void main(){
   }
   else if(mat<3.5){col=vec3(.14,.18,.26)+vec3(.22,.24,.35)*diff;}
   else if(mat<4.5){float shimmer=.65+.35*sin(u_time*1.8+pos.y*3.);col=(vec3(.22,.34,.67)+diff*vec3(.36,.34,.33)+edge*vec3(.30,.48,.72))*shimmer*u_glow;}
-  else if(mat<5.5){col=vec3(.35,.65,.94)*u_glow;}else if(mat>8.5){
+  else if(mat<5.5){col=vec3(.35,.65,.94)*u_glow;}else if(mat>9.5){
+   vec2 q=vec2(pos.x,pos.y-.35);
+   float radial=pos.y>.35?length(q):abs(q.x);
+   float face=smoothstep(.55,.92,abs(n.z));
+   float groove=1.-smoothstep(.012,.035,abs(abs(radial-2.55)-.21));
+   float bevel=1.-smoothstep(.012,.033,abs(abs(radial-2.55)-.25));
+   float coord=pos.y>.35?atan(q.y,q.x)*2.55:(pos.x>0.?pos.y-.35:8.011-pos.y+.35);
+   float joint=1.-smoothstep(.012,.032,abs(mod(coord+.25,.50)-.25));
+   float gy=mod(coord+.25,.50)-.25;
+   float glyph=1.-smoothstep(.012,.027,abs(abs(radial-2.55)+abs(gy)*.65-.11));
+   glyph*=1.-smoothstep(.15,.20,abs(radial-2.55));
+   col=vec3(.065,.080,.135)+diff*vec3(.15,.17,.23)+edge*vec3(.06,.09,.14);
+   col*=1.-face*max(groove,joint)*.48;
+   col+=face*bevel*vec3(.035,.045,.065);
+   col+=face*glyph*vec3(.025,.10,.14)*u_glow;
+  }else if(mat>8.5){
    float side=sign(pos.x),cell=floor((pos.z+4.)/10.);
    vec2 q=vec2(mod(pos.z+4.,10.)-5.,pos.y-.1-tabletBob(cell,side));
    float face=smoothstep(.7,.95,abs(n.x));
