@@ -10,6 +10,7 @@
 <div class="control"><label for="glow">빛</label><input id="glow" type="range" min="0" max="2" value="1.35" step="0.05"><output id="glowValue">1.35</output></div>
 <div class="control"><label for="look">회전</label><input id="look" type="range" min="0" max="1" value="0.35" step="0.05"><output id="lookValue">0.35</output></div>
 <button id="pause">⏸ 멈춤</button><button id="reset">↺ 초기화</button><button id="quality">화질: 높음</button><button id="fullscreen">전체 화면</button></div></footer></div></main>
+<script src="../../shared/devkit.js"></script>
 <script>
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),notice=document.getElementById('notice');
@@ -326,6 +327,7 @@ let capture=null,performanceSample=null,gpuSample=null,gpuTimer=null,refreshInsp
 function sceneState(){return {time:elapsed,travel,camera:{x:Math.sin(elapsed*.13)*.42,y:-.05,z:travel},mouse:{...mouse},worldCell:Math.floor((travel+4)/10),paused,viewFrozen,settings:{...settings}};}
 initPanel=function(){
  if(devPanel)return;
+ if(!window.InstantLabDevKit){record('ERROR','Shared DevKit failed to load');return;}
  gpuTimer=gl.getExtension('EXT_disjoint_timer_query');
  const panel=devPanel=document.createElement('div');
  panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;width:306px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;scrollbar-color:#526477 transparent;box-sizing:border-box;grid-template-columns:minmax(0,1fr)';
@@ -334,12 +336,7 @@ initPanel=function(){
  const [single,sequence,perf,gpu,copyImage,copyDiagnostics]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
  const gpuOut=panel.querySelector('[data-gpu]'),graph=panel.querySelector('[data-graph]'),stats=panel.querySelector('[data-stats]');
  monitor.style.cssText='border-top:1px solid #526477;padding-top:8px;min-width:0;overflow-wrap:anywhere';
- function section(title){
-  const el=document.createElement('details');el.style.cssText='border-top:1px solid #526477;padding-top:8px;min-width:0';
-  const summary=document.createElement('summary');summary.textContent=title;
-  const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit';
-  el.append(summary,pre);panel.append(el);return {el,pre};
- }
+ const section=title=>InstantLabDevKit.section(panel,title);
  const pacing=section('Frame Pacing Graph');
  const pacingGraph=document.createElement('canvas');pacingGraph.width=280;pacingGraph.height=100;pacingGraph.style.cssText='width:280px;max-width:100%;height:100px';pacingGraph.setAttribute('aria-label','Animation frame interval graph');
  pacing.el.insertBefore(pacingGraph,pacing.pre);pacing.pre.textContent='Run Performance (5s)';
@@ -394,18 +391,7 @@ initPanel=function(){
   if(device.el.open){const v=deviceState();device.pre.textContent=['API: '+v.api,'Renderer: '+v.renderer,'Vendor: '+v.vendor,'Unmasked: '+v.rendererUnmasked,'GLSL: '+v.shaderLanguage,'GPU timer: '+v.gpuTimer,'DPR: '+v.dpr,'Viewport: '+v.viewport.join('x'),'Render: '+v.resolution.join('x'),'Pixels: '+v.pixels,'Browser: '+v.browser].join('\n');}
  };
  let lastGpuDetails='Not measured',lastGpuSamples=[],pacingContext=null,gpuContext=null;
- function plot(samples,target=graph){
-  const ctx=target.getContext('2d');if(!ctx)return;
-  const w=target.width,h=target.height,left=32,bottom=80,top=8;
-  const max=Math.max(20,...samples.map(v=>v.ms))*1.05;
-  const y=ms=>bottom-(bottom-top)*ms/max;
-  ctx.fillStyle='#080e18';ctx.fillRect(0,0,w,h);ctx.font='10px monospace';
-  ctx.strokeStyle='#b99b60';ctx.beginPath();ctx.moveTo(left,y(16.67));ctx.lineTo(w-5,y(16.67));ctx.stroke();
-  ctx.fillStyle='#d8c08c';ctx.fillText('16.67',0,y(16.67)+3);
-  ctx.fillStyle='#a3b9ce';ctx.fillText('0s',left,94);ctx.fillText('5s',w-20,94);ctx.fillText('ms',4,10);
-  ctx.strokeStyle='#8fe4f5';ctx.beginPath();
-  samples.forEach((v,i)=>{const x=left+(w-left-5)*Math.min(1,v.t/5000);if(i)ctx.lineTo(x,y(v.ms));else ctx.moveTo(x,y(v.ms));});ctx.stroke();
- }
+ const plot=(samples,target=graph)=>InstantLabDevKit.plot(samples,target);
  plot([]);
 
  function lock(b){single.disabled=sequence.disabled=perf.disabled=interval.disabled=b;gpu.disabled=b||!gpuTimer;}
@@ -423,24 +409,11 @@ initPanel=function(){
    const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='astral-archive-diagnostics-'+Date.now()+'.json';panel.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);status.textContent='JSON export requested';
   }catch(e){status.textContent='Export failed: '+e.message;}
  };
- function group(title,nodes,open=false){
-  const d=document.createElement('details');d.open=open;d.style.cssText='border-top:1px solid #526477;padding-top:8px;min-width:0';
-  const h=document.createElement('summary');h.textContent=title;const body=document.createElement('div');body.style.cssText='display:grid;gap:6px;margin-top:8px;min-width:0';d.append(h,body);panel.insertBefore(d,nodes[0]);body.append(...nodes);return d;
- }
+ const group=(title,nodes,open=false)=>InstantLabDevKit.group(panel,title,nodes,open);
  group('Capture',[single,interval.closest('label'),sequence,copyImage,link],true);
  group('Performance',[perf,gpu,perfOut,gpuOut,graph,stats,pacing.el]);
  const diagnosticsGroup=group('Diagnostics',[copyDiagnostics,inspector.el,device.el,monitor]);
- const heading=diagnosticsGroup.querySelector('summary');
- const statusBadge=document.createElement('span');statusBadge.style.cssText='float:right;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:normal';
- heading.append(statusBadge);
- status.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
- function updateStatusBadge(){
-  const full=status.textContent;
-  const failed=/fail|error|cancel|timeout/i.test(full),working=/captur|measur|wait/i.test(full)&&!failed&&!/ready/i.test(full);
-  const short=failed?'Error':/copied/i.test(full)?'Copied!':/export requested/i.test(full)?'Exported':working?(/captur/i.test(full)?'Capturing…':'Measuring…'):/^Ready/i.test(full)?'Ready':full;
-  statusBadge.textContent='– '+short;statusBadge.title=full;statusBadge.style.color=failed?'#e58b8b':working?'#e2bd79':'#8cbda2';
- }
- new MutationObserver(updateStatusBadge).observe(status,{childList:true,characterData:true,subtree:true});updateStatusBadge();
+ InstantLabDevKit.bindStatus(diagnosticsGroup,status);
  copyDiagnostics.after(exportButton);
  function start(count){
   if(capture||performanceSample||gpuSample)return;
