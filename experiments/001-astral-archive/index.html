@@ -288,7 +288,47 @@ const settings={speed:.35,glow:1.35,look:.35,quality:1},mouse={x:.5,y:.5};let el
 const pauseBtn=document.getElementById('pause');
 function syncPause(){pauseBtn.textContent=paused?'▶ 재생':'⏸ 멈춤';}
 function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.5)*settings.quality;const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
-function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);gl.drawArrays(gl.TRIANGLES,0,6);}
+// Opt-in capture tools: copy the rendered buffer before the browser clears it.
+let capture=null;
+if(new URLSearchParams(location.search).get('debug')==='1'){
+ const panel=document.createElement('div');
+ panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;max-width:calc(100vw - 24px)';
+ panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot</button><button type="button">Capture Sequence (6 × 0.5s)</button><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
+ document.querySelector('.screen').append(panel);
+ const [single,sequence]=panel.querySelectorAll('button'),status=panel.querySelector('span'),link=panel.querySelector('a');
+ let url=null;
+ function start(count){
+  if(capture)return;
+  if(url){URL.revokeObjectURL(url);url=null;}
+  link.hidden=true;single.disabled=sequence.disabled=true;
+  capture={count,index:0,start:null,next:0,sheet:null,ctx:null,status,finish(blob){
+   single.disabled=sequence.disabled=false;
+   if(!blob){status.textContent='PNG export failed';return;}
+   url=URL.createObjectURL(blob);link.href=url;link.download='astral-archive-'+Date.now()+'.png';link.hidden=false;status.textContent='Ready to save';
+  }};
+  status.textContent='Capturing…';
+ }
+ single.onclick=()=>start(1);sequence.onclick=()=>start(6);
+ window.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url);},{once:true});
+}
+function captureFrame(now){
+ const c=capture;if(!c||now<c.next)return;
+ try{
+  if(!c.sheet){
+   c.start=now;c.w=c.count===1?canvas.width:Math.min(640,canvas.width);c.h=Math.max(1,Math.round(c.w*canvas.height/canvas.width));
+   c.cols=c.count===1?1:2;c.sheet=document.createElement('canvas');c.sheet.width=c.w*c.cols;c.sheet.height=(c.h+42)*Math.ceil(c.count/c.cols);c.ctx=c.sheet.getContext('2d');
+  }
+  const x=(c.index%c.cols)*c.w,y=Math.floor(c.index/c.cols)*(c.h+42);
+  c.ctx.drawImage(canvas,x,y,c.w,c.h);
+  c.ctx.fillStyle='#10151e';c.ctx.fillRect(x,y+c.h,c.w,42);
+  c.ctx.fillStyle='#d8e5ef';c.ctx.font='12px monospace';
+  c.ctx.fillText('+'+((now-c.start)/1000).toFixed(2)+'s | scene '+elapsed.toFixed(2)+'s | '+canvas.width+'x'+canvas.height,x+6,y+c.h+15,c.w-12);
+  c.ctx.fillText('speed '+settings.speed+' | glow '+settings.glow+' | look '+settings.look+' | quality '+settings.quality+(paused?' | paused':''),x+6,y+c.h+32,c.w-12);
+  c.index++;c.status.textContent='Captured '+c.index+'/'+c.count;
+  if(c.index===c.count){capture=null;c.sheet.toBlob(c.finish,'image/png');}else{c.next=now+500;}
+ }catch(e){capture=null;c.finish(null);c.status.textContent='Capture failed: '+e.message;}
+}
+function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);gl.drawArrays(gl.TRIANGLES,0,6);if(capture)captureFrame(now);}
 for(const name of ['speed','glow','look']){const el=document.getElementById(name),out=document.getElementById(name+'Value');el.addEventListener('input',()=>{settings[name]=Number(el.value);out.textContent=settings[name].toFixed(2);});}
 pauseBtn.addEventListener('click',()=>{paused=!paused;syncPause();});document.getElementById('fullscreen').addEventListener('click',async()=>{const root=document.querySelector('.screen');try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}catch(e){notice.textContent='전체 화면을 사용할 수 없습니다.';notice.classList.add('show');}});document.getElementById('reset').addEventListener('click',()=>{elapsed=0;travel=0;mouse.x=.5;mouse.y=.5;});
 const qualityBtn=document.getElementById('quality');qualityBtn.addEventListener('click',()=>{settings.quality=settings.quality===1?.65:1;qualityBtn.textContent=settings.quality===1?'화질: 높음':'화질: 절약';resize();});
