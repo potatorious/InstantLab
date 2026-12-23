@@ -13,8 +13,28 @@
 <script>
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),notice=document.getElementById('notice');
+const debug=new URLSearchParams(location.search).get('debug')==='1';
+const logs=[];let logView=null;
+function record(level,message){
+ if(!debug)return;
+ logs.push(new Date().toISOString().slice(11,23)+' ['+level+'] '+String(message).slice(0,2000));
+ if(logs.length>50)logs.shift();
+ if(logView)logView.textContent=logs.join('\n');
+}
+if(debug){
+ const monitor=document.createElement('details');monitor.style.cssText='background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:8px;font:12px monospace;position:fixed;left:12px;top:60px;z-index:1001;max-width:min(420px,90vw)';
+ monitor.innerHTML='<summary>Console Monitor</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto"></pre><button type="button">Copy Logs</button>';
+ document.querySelector('.screen').append(monitor);logView=monitor.querySelector('pre');
+ monitor.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(logs.join('\n'));monitor.querySelector('summary').textContent='Console Monitor · copied';}catch(e){monitor.querySelector('summary').textContent='Console Monitor · copy failed';}};
+ for(const level of ['warn','error']){const original=console[level];console[level]=function(...args){original.apply(console,args);record(level.toUpperCase(),args.map(a=>{try{return a instanceof Error?a.stack||a.message:String(a);}catch(e){return '[unprintable]';}}).join(' '));};}
+ window.addEventListener('error',e=>record('ERROR',e.message||'Resource load failed'),true);
+ window.addEventListener('unhandledrejection',e=>record('ERROR',e.reason?.stack||e.reason));
+ canvas.addEventListener('webglcontextlost',()=>record('ERROR','WebGL context lost'));
+ record('INFO','Debug monitor initialized');
+}
 const gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});
-if(!gl){notice.textContent='이 브라우저에서 WebGL을 사용할 수 없습니다. 브라우저의 하드웨어 가속을 확인해 주세요.';notice.classList.add('show');return;}
+if(!gl){record('ERROR','WebGL unavailable');notice.textContent='이 브라우저에서 WebGL을 사용할 수 없습니다. 브라우저의 하드웨어 가속을 확인해 주세요.';notice.classList.add('show');return;}
+record('INFO','WebGL initialized');
 const vert=`attribute vec2 a_pos;void main(){gl_Position=vec4(a_pos,0.,1.);}`;
 const frag=`precision highp float;
 uniform vec2 u_resolution;uniform float u_time,u_travel,u_glow,u_look;uniform vec2 u_mouse;
@@ -281,7 +301,8 @@ void main(){
  gl_FragColor=vec4(col,1.);
 }`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
-let program;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));}catch(e){notice.textContent='그래픽 초기화 실패: '+e.message;notice.classList.add('show');return;}
+let program;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));}catch(e){record('ERROR',e.message);notice.textContent='그래픽 초기화 실패: '+e.message;notice.classList.add('show');return;}
+record('INFO','Shader compiled and linked');
 gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a_pos');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
 const uniforms={};for(const key of ['resolution','time','travel','glow','look','mouse'])uniforms[key]=gl.getUniformLocation(program,'u_'+key);
 const settings={speed:.35,glow:1.35,look:.35,quality:1},mouse={x:.5,y:.5};let elapsed=0,travel=0,paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches,last=0,raf=0;
@@ -290,21 +311,36 @@ function syncPause(){pauseBtn.textContent=paused?'▶ 재생':'⏸ 멈춤';}
 function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.5)*settings.quality;const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
 // Opt-in capture tools: copy the rendered buffer before the browser clears it.
 let capture=null,performanceSample=null,gpuSample=null,gpuTimer=null;
-if(new URLSearchParams(location.search).get('debug')==='1'){
+if(debug){
  gpuTimer=gl.getExtension('EXT_disjoint_timer_query');
  const panel=document.createElement('div');
- panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;max-width:calc(100vw - 24px)';
- panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot &amp; Copy</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Sequence &amp; Copy (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><button type="button" disabled>Copy Image</button><button type="button">Copy Diagnostics</button><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
+ panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto';
+ panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot &amp; Copy</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Sequence &amp; Copy (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><canvas data-graph width="280" height="100" style="width:280px;max-width:100%;height:100px" aria-label="GPU frame time graph"></canvas><span data-stats>GPU graph: run test</span><button type="button" disabled>Copy Image</button><button type="button">Copy Diagnostics</button><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
  document.querySelector('.screen').append(panel);
  const [single,sequence,perf,gpu,copyImage,copyDiagnostics]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
- const gpuOut=panel.querySelector('[data-gpu]');
+ const gpuOut=panel.querySelector('[data-gpu]'),graph=panel.querySelector('[data-graph]'),stats=panel.querySelector('[data-stats]');
+ let lastGpuDetails='Not measured';
+ function plot(samples){
+  const ctx=graph.getContext('2d');if(!ctx)return;
+  const w=graph.width,h=graph.height,left=32,bottom=80,top=8;
+  const max=Math.max(20,...samples.map(v=>v.ms))*1.05;
+  const y=ms=>bottom-(bottom-top)*ms/max;
+  ctx.fillStyle='#080e18';ctx.fillRect(0,0,w,h);ctx.font='10px monospace';
+  ctx.strokeStyle='#b99b60';ctx.beginPath();ctx.moveTo(left,y(16.67));ctx.lineTo(w-5,y(16.67));ctx.stroke();
+  ctx.fillStyle='#d8c08c';ctx.fillText('16.67',0,y(16.67)+3);
+  ctx.fillStyle='#a3b9ce';ctx.fillText('0s',left,94);ctx.fillText('5s',w-20,94);ctx.fillText('ms',4,10);
+  ctx.strokeStyle='#8fe4f5';ctx.beginPath();
+  samples.forEach((v,i)=>{const x=left+(w-left-5)*Math.min(1,v.t/5000);if(i)ctx.lineTo(x,y(v.ms));else ctx.moveTo(x,y(v.ms));});ctx.stroke();
+ }
+ plot([]);
+
  function lock(b){single.disabled=sequence.disabled=perf.disabled=interval.disabled=b;gpu.disabled=b||!gpuTimer;}
  lock(false);if(!gpuTimer)gpuOut.textContent='GPU timing unsupported';
  let url=null,latestBlob=null;
  const clipboardOK=!!(navigator.clipboard?.write&&window.ClipboardItem);
  function copyPng(blob){return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);}
  copyImage.onclick=async()=>{if(!latestBlob)return;try{await copyPng(latestBlob);status.textContent='Image copied! Paste with Ctrl+V';}catch(e){status.textContent='Copy failed; use Save PNG';}};
- copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Last GPU test: '+gpuOut.textContent].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
+ copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Last GPU test: '+gpuOut.textContent,'GPU details: '+lastGpuDetails,'Console logs:',...logs].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
  function start(count){
   if(capture||performanceSample||gpuSample)return;
   if(url){URL.revokeObjectURL(url);url=null;}
@@ -332,7 +368,15 @@ if(new URLSearchParams(location.search).get('debug')==='1'){
  gpu.onclick=()=>{
   if(capture||performanceSample||gpuSample||!gpuTimer)return;
   lock(true);gpuOut.textContent='GPU: measuring…';status.textContent='Measuring GPU 5s…';
-  gpuSample={start:null,pending:[],count:0,sum:0,max:0,finish(result){lock(false);gpuOut.textContent=result;status.textContent='Ready';}};
+  lastGpuDetails='Measuring';plot([]);stats.textContent='Sampling…';
+  gpuSample={start:null,pending:[],samples:[],lastPlot:0,count:0,sum:0,max:0,plot,finish(result,valid){
+   lock(false);gpuOut.textContent=result;status.textContent='Ready';
+   if(!valid||!this.samples.length){plot([]);stats.textContent='No valid samples';lastGpuDetails='Invalid or incomplete';return;}
+   plot(this.samples);const sorted=this.samples.map(v=>v.ms).sort((a,b)=>a-b);
+   const p95=sorted[Math.ceil(sorted.length*.95)-1],over=sorted.filter(v=>v>16.67).length;
+   lastGpuDetails='p95 '+p95.toFixed(2)+' ms | over 16.67 ms: '+over+'/'+sorted.length;
+   stats.textContent=lastGpuDetails;
+  }};
  };
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&capture){const c=capture;capture=null;c.finish(null);}
@@ -368,10 +412,10 @@ function measureFrame(now){
  }
 }
 // Timer queries are polled asynchronously; never block on a GPU result.
-function finishGpu(message){
+function finishGpu(message,valid=false){
  const p=gpuSample;if(!p)return;gpuSample=null;
- for(const q of p.pending)gpuTimer.deleteQueryEXT(q);
- p.finish(message);
+ for(const item of p.pending)gpuTimer.deleteQueryEXT(item.q);
+ p.finish(message,valid);
 }
 function timedDraw(now){
  const p=gpuSample,e=gpuTimer;
@@ -380,18 +424,19 @@ function timedDraw(now){
  if(gl.isContextLost()||gl.getParameter(e.GPU_DISJOINT_EXT)){
   finishGpu('GPU timing invalid: disjoint/context lost');gl.drawArrays(gl.TRIANGLES,0,6);return;
  }
- while(p.pending.length&&e.getQueryObjectEXT(p.pending[0],e.QUERY_RESULT_AVAILABLE_EXT)){
-  const q=p.pending.shift(),ms=e.getQueryObjectEXT(q,e.QUERY_RESULT_EXT)/1e6;
-  e.deleteQueryEXT(q);p.count++;p.sum+=ms;p.max=Math.max(p.max,ms);
+ while(p.pending.length&&e.getQueryObjectEXT(p.pending[0].q,e.QUERY_RESULT_AVAILABLE_EXT)){
+  const {q,t}=p.pending.shift(),ms=e.getQueryObjectEXT(q,e.QUERY_RESULT_EXT)/1e6;
+  e.deleteQueryEXT(q);p.count++;p.sum+=ms;p.max=Math.max(p.max,ms);p.samples.push({t,ms});
  }
+ if(now-p.lastPlot>=250){p.plot(p.samples);p.lastPlot=now;}
  if(now-p.start>=5000){
   gl.drawArrays(gl.TRIANGLES,0,6);
-  if(!p.pending.length)finishGpu(p.count?'GPU avg '+(p.sum/p.count).toFixed(2)+' ms | max '+p.max.toFixed(2)+' ms | n='+p.count:'GPU: no samples');
+  if(!p.pending.length)finishGpu(p.count?'GPU avg '+(p.sum/p.count).toFixed(2)+' ms | max '+p.max.toFixed(2)+' ms | n='+p.count:'GPU: no samples',p.count>0);
   else if(now-p.start>=8000)finishGpu('GPU timing timeout');
   return;
  }
  const q=p.pending.length<8?e.createQueryEXT():null;
- if(q){e.beginQueryEXT(e.TIME_ELAPSED_EXT,q);gl.drawArrays(gl.TRIANGLES,0,6);e.endQueryEXT(e.TIME_ELAPSED_EXT);p.pending.push(q);}
+ if(q){e.beginQueryEXT(e.TIME_ELAPSED_EXT,q);gl.drawArrays(gl.TRIANGLES,0,6);e.endQueryEXT(e.TIME_ELAPSED_EXT);p.pending.push({q,t:now-p.start});}
  else gl.drawArrays(gl.TRIANGLES,0,6);
 }
 function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);if(gpuSample)timedDraw(now);else gl.drawArrays(gl.TRIANGLES,0,6);if(capture)captureFrame(now);if(performanceSample)measureFrame(now);}
