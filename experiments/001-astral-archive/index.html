@@ -322,7 +322,8 @@ const pauseBtn=document.getElementById('pause');
 function syncPause(){pauseBtn.textContent=paused?'▶ 재생':'⏸ 멈춤';}
 function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.5)*settings.quality;const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
 // Opt-in capture tools: copy the rendered buffer before the browser clears it.
-let capture=null,performanceSample=null,gpuSample=null,gpuTimer=null;
+let capture=null,performanceSample=null,gpuSample=null,gpuTimer=null,refreshInspector=null;
+function sceneState(){return {time:elapsed,travel,camera:{x:Math.sin(elapsed*.13)*.42,y:-.05,z:travel},mouse:{...mouse},worldCell:Math.floor((travel+4)/10),paused,settings:{...settings}};}
 initPanel=function(){
  if(devPanel)return;
  gpuTimer=gl.getExtension('EXT_disjoint_timer_query');
@@ -333,7 +334,33 @@ initPanel=function(){
  const [single,sequence,perf,gpu,copyImage,copyDiagnostics]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
  const gpuOut=panel.querySelector('[data-gpu]'),graph=panel.querySelector('[data-graph]'),stats=panel.querySelector('[data-stats]');
  monitor.style.cssText='border-top:1px solid #526477;padding-top:8px;min-width:0;overflow-wrap:anywhere';
+ function section(title){
+  const el=document.createElement('details');el.style.cssText='border-top:1px solid #526477;padding-top:8px;min-width:0';
+  const summary=document.createElement('summary');summary.textContent=title;
+  const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit';
+  el.append(summary,pre);panel.append(el);return {el,pre};
+ }
+ const inspector=section('Scene Inspector'),device=section('Device Info');
  panel.append(monitor);
+ let hardware=null;
+ function deviceState(){
+  if(!hardware){
+   const ext=gl.getExtension('WEBGL_debug_renderer_info');
+   hardware={api:gl.getParameter(gl.VERSION),renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),vendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR),rendererUnmasked:!!ext,shaderLanguage:gl.getParameter(gl.SHADING_LANGUAGE_VERSION),gpuTimer:!!gpuTimer,browser:navigator.userAgent};
+  }
+  return {...hardware,dpr:window.devicePixelRatio||1,viewport:[canvas.clientWidth,canvas.clientHeight],resolution:[canvas.width,canvas.height],pixels:canvas.width*canvas.height};
+ }
+ let lastInspect=0;
+ refreshInspector=now=>{
+  if(!devOpen||capture||performanceSample||gpuSample||now-lastInspect<250)return;
+  if(!inspector.el.open&&!device.el.open)return;
+  lastInspect=now;
+  if(inspector.el.open){
+   const v=sceneState(),f=n=>n.toFixed(3);
+   inspector.pre.textContent=['Time: '+f(v.time)+' s','Travel: '+f(v.travel),'Camera XYZ: '+[v.camera.x,v.camera.y,v.camera.z].map(f).join(', '),'Mouse XY: '+[v.mouse.x,v.mouse.y].map(f).join(', '),'World cell: '+v.worldCell,'Paused: '+v.paused,'Settings: '+JSON.stringify(v.settings)].join('\n');
+  }
+  if(device.el.open){const v=deviceState();device.pre.textContent=['API: '+v.api,'Renderer: '+v.renderer,'Vendor: '+v.vendor,'Unmasked: '+v.rendererUnmasked,'GLSL: '+v.shaderLanguage,'GPU timer: '+v.gpuTimer,'DPR: '+v.dpr,'Viewport: '+v.viewport.join('x'),'Render: '+v.resolution.join('x'),'Pixels: '+v.pixels,'Browser: '+v.browser].join('\n');}
+ };
  let lastGpuDetails='Not measured';
  function plot(samples){
   const ctx=graph.getContext('2d');if(!ctx)return;
@@ -355,7 +382,7 @@ initPanel=function(){
  const clipboardOK=!!(navigator.clipboard?.write&&window.ClipboardItem);
  function copyPng(blob){return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);}
  copyImage.onclick=async()=>{if(!latestBlob)return;try{await copyPng(latestBlob);status.textContent='Image copied! Paste with Ctrl+V';}catch(e){status.textContent='Copy failed; use Save PNG';}};
- copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Last GPU test: '+gpuOut.textContent,'GPU details: '+lastGpuDetails,'Console logs:',...logs].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
+ copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Last GPU test: '+gpuOut.textContent,'GPU details: '+lastGpuDetails,'Scene state: '+JSON.stringify(sceneState()),'Device info: '+JSON.stringify(deviceState()),'Console logs:',...logs].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
  function start(count){
   if(capture||performanceSample||gpuSample)return;
   if(url){URL.revokeObjectURL(url);url=null;}
@@ -455,7 +482,7 @@ function timedDraw(now){
  if(q){e.beginQueryEXT(e.TIME_ELAPSED_EXT,q);gl.drawArrays(gl.TRIANGLES,0,6);e.endQueryEXT(e.TIME_ELAPSED_EXT);p.pending.push({q,t:now-p.start});}
  else gl.drawArrays(gl.TRIANGLES,0,6);
 }
-function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);if(gpuSample)timedDraw(now);else gl.drawArrays(gl.TRIANGLES,0,6);if(capture)captureFrame(now);if(performanceSample)measureFrame(now);}
+function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);if(gpuSample)timedDraw(now);else gl.drawArrays(gl.TRIANGLES,0,6);if(capture)captureFrame(now);if(performanceSample)measureFrame(now);if(refreshInspector)refreshInspector(now);}
 for(const name of ['speed','glow','look']){const el=document.getElementById(name),out=document.getElementById(name+'Value');el.addEventListener('input',()=>{settings[name]=Number(el.value);out.textContent=settings[name].toFixed(2);});}
 pauseBtn.addEventListener('click',()=>{paused=!paused;syncPause();});document.getElementById('fullscreen').addEventListener('click',async()=>{const root=document.querySelector('.screen');try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}catch(e){notice.textContent='전체 화면을 사용할 수 없습니다.';notice.classList.add('show');}});document.getElementById('reset').addEventListener('click',()=>{elapsed=0;travel=0;mouse.x=.5;mouse.y=.5;});
 const qualityBtn=document.getElementById('quality');qualityBtn.addEventListener('click',()=>{settings.quality=settings.quality===1?.65:1;qualityBtn.textContent=settings.quality===1?'화질: 높음':'화질: 절약';resize();});
