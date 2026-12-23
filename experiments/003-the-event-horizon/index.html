@@ -11,6 +11,7 @@
 <label>유입<input id="gravity" type="range" min="0" max="2" step=".05" value=".6"></label>
 <label>밝기<input id="brightness" type="range" min=".5" max="2" step=".05" value="1"></label>
 <button id="pause">⏸ 멈춤</button><button id="reset">↺ 초기화</button><button id="fullscreen">전체 화면</button></div></footer></div></main>
+<script src="../../shared/devkit.js"></script>
 <script>
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d',{alpha:false});
@@ -117,7 +118,8 @@ function render(){
  }
  ctx.globalAlpha=1;
 }
-function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation+=dt*settings.speed;inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;dirty=true;}if(dirty){render();dirty=false;}}
+const dev=window.InstantLabDevKit?.attach({canvas,experiment:'003-the-event-horizon',root:document.querySelector('.screen'),renderer:'Canvas 2D',getScene:()=>({time:clock,rotation,inflow,paused,settings:{...settings},grid:layout?{columns:layout.cols,rows:layout.rows,cells:layout.cells.length}:null})});
+function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation+=dt*settings.speed;inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;dirty=true;}if(dirty){render();dirty=false;}dev?.frame(now);}
 pause.onclick=()=>{paused=!paused;sync();};
 document.getElementById('reset').onclick=()=>{rotation=inflow=clock=0;ids.forEach((id,i)=>{settings[id]=defaults[i];document.getElementById(id).value=defaults[i];});dirty=true;};
 document.getElementById('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('.screen').requestFullscreen();}catch(e){console.warn(e);}};
