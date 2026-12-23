@@ -244,15 +244,19 @@ void main(){
  // World-anchored star motes: test the camera ray against fixed 3D points.
  // Unlike depth-sampled noise, these do not slide across floors as the view moves.
  for(int j=0;j<8;j++){
-  float lanternZ=(floor((ro.z+4.)/10.)+float(j))*10.+1.;
+  float worldCell=floor((ro.z+4.)/10.)+float(j);
+  float lanternZ=worldCell*10.+1.;
   for(int side=0;side<2;side++){
    float lanternX=side==0?-2.15:2.15;
    for(int k=0;k<2;k++){
-    float seed=float(j)*23.7+float(side)*11.3+float(k)*7.9+lanternZ*.17;
+    // Seed belongs to the world cell, never the camera-relative loop index.
+    float seed=worldCell*25.4+float(side)*11.3+float(k)*7.9;
     float px=(hash(seed+1.1)-.5)*.75;
     float pz=(hash(seed+3.7)-.5)*.75;
     float rise=fract(hash(seed+5.3)+u_time*(.012+hash(seed+8.2)*.009));
     float py=-2.0+rise*2.65;
+    px+=.12*sin(u_time*.43+seed*2.1);
+    pz+=.09*sin(u_time*.31+seed*3.7);
     vec3 particle=vec3(lanternX+px,py,lanternZ+pz);
     float along=dot(particle-ro,rd);
     if(along>0.&&along<visibleDist){
@@ -260,7 +264,9 @@ void main(){
      float core=1.-smoothstep(.025,.075,separation);
      float halo=1.-smoothstep(.06,.17,separation);
      float twinkle=.7+.3*sin(u_time*.8+seed*4.1);
-     float fade=smoothstep(0.,.15,rise)*(1.-smoothstep(.85,1.,rise));
+     float fade=smoothstep(.04,.23,rise)*(1.-smoothstep(.77,.96,rise));
+     // Fade at camera and sampling-window boundaries, including cell changes.
+     fade*=smoothstep(.15,1.2,along)*smoothstep(-4.,6.,lanternZ-ro.z)*(1.-smoothstep(58.,65.,lanternZ-ro.z));
      dust+=(core*.8+halo*.14)*twinkle*fade/(1.+along*.055);
     }
    }
