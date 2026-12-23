@@ -89,6 +89,28 @@ void main(){
   else if(mat<3.5){col=vec3(.14,.18,.26)+vec3(.22,.24,.35)*diff;}
   else if(mat<4.5){float shimmer=.65+.35*sin(u_time*1.8+pos.y*3.);col=(vec3(.22,.34,.67)+diff*vec3(.36,.34,.33)+edge*vec3(.30,.48,.72))*shimmer*u_glow;}
   else if(mat<5.5){col=vec3(.35,.65,.94)*u_glow;}else{float glyph=sin(pos.y*13.+sin(pos.z*8.))*sin(pos.z*19.);col=vec3(.18,.44,.53)+vec3(.22,.48,.53)*step(.4,glyph)*u_glow;}
+  // Obsidian floor: inexpensive blurred virtual-crystal reflection.
+  // Only upward-facing floor/path surfaces receive this material.
+  if(mat<1.5||(mat>2.5&&mat<3.5)){
+   if(pos.y< -2.60&&n.y>.85){
+    float walkway=step(2.5,mat);
+    float grain=.5+.5*sin(pos.x*19.+sin(pos.z*13.))*sin(pos.z*17.);
+    float seam=1.-smoothstep(.012,.035,abs(sin(pos.z*.6283185)));
+    col=mix(vec3(.023,.032,.060),vec3(.045,.060,.095),walkway);
+    col*=.94+.12*grain;
+    col*=1.-seam*.15;
+    vec3 reflected=reflect(rd,n);
+    float travel=(1.-pos.y)/max(reflected.y,.001);
+    vec3 virtualHit=pos+reflected*travel;
+    float dz=mod(virtualHit.z+4.,10.)-5.;
+    float dx=abs(virtualHit.x)-2.15;
+    float blur=.48+travel*.025;
+    float glint=exp(-(dx*dx+dz*dz*.45)/(blur*blur));
+    float grazing=.22+.78*edge;
+    float fade=1./(1.+travel*.075);
+    col+=vec3(.075,.18,.25)*glint*grazing*fade*u_glow;
+   }
+  }
   float fog=1.-exp(-t*t*.0019);col=mix(col,background(rd),fog);
  }
  float bloom=0.;
