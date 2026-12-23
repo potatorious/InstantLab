@@ -289,20 +289,24 @@ const pauseBtn=document.getElementById('pause');
 function syncPause(){pauseBtn.textContent=paused?'▶ 재생':'⏸ 멈춤';}
 function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.5)*settings.quality;const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
 // Opt-in capture tools: copy the rendered buffer before the browser clears it.
-let capture=null,performanceSample=null;
+let capture=null,performanceSample=null,gpuSample=null,gpuTimer=null;
 if(new URLSearchParams(location.search).get('debug')==='1'){
+ gpuTimer=gl.getExtension('EXT_disjoint_timer_query');
  const panel=document.createElement('div');
  panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;max-width:calc(100vw - 24px)';
- panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Capture Sequence (6 frames)</button><button type="button">Performance (5s)</button><span data-perf>FPS: —</span><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
+ panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Capture Sequence (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
  document.querySelector('.screen').append(panel);
- const [single,sequence,perf]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
+ const [single,sequence,perf,gpu]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
+ const gpuOut=panel.querySelector('[data-gpu]');
+ function lock(b){single.disabled=sequence.disabled=perf.disabled=interval.disabled=b;gpu.disabled=b||!gpuTimer;}
+ lock(false);if(!gpuTimer)gpuOut.textContent='GPU timing unsupported';
  let url=null;
  function start(count){
-  if(capture||performanceSample)return;
+  if(capture||performanceSample||gpuSample)return;
   if(url){URL.revokeObjectURL(url);url=null;}
-  link.hidden=true;single.disabled=sequence.disabled=perf.disabled=interval.disabled=true;
+  link.hidden=true;lock(true);
   capture={count,interval:Number(interval.value),index:0,start:null,next:0,sheet:null,ctx:null,status,finish(blob){
-   single.disabled=sequence.disabled=perf.disabled=interval.disabled=false;
+   lock(false);
    if(!blob){status.textContent='PNG export failed';return;}
    url=URL.createObjectURL(blob);link.href=url;link.download='astral-archive-'+Date.now()+'.png';link.hidden=false;status.textContent='Ready to save';
   }};
@@ -310,15 +314,21 @@ if(new URLSearchParams(location.search).get('debug')==='1'){
  }
  single.onclick=()=>start(1);sequence.onclick=()=>start(6);
  perf.onclick=()=>{
-  if(capture||performanceSample)return;
-  single.disabled=sequence.disabled=perf.disabled=interval.disabled=true;
+  if(capture||performanceSample||gpuSample)return;
+  lock(true);
   performanceSample={start:null,last:null,count:0,sum:0,max:0,finish(result){
-   single.disabled=sequence.disabled=perf.disabled=interval.disabled=false;
+   lock(false);
    perfOut.textContent=result;status.textContent='Ready';
   }};
   status.textContent='Measuring 5s (no capture)…';
  };
+ gpu.onclick=()=>{
+  if(capture||performanceSample||gpuSample||!gpuTimer)return;
+  lock(true);gpuOut.textContent='GPU: measuring…';status.textContent='Measuring GPU 5s…';
+  gpuSample={start:null,pending:[],count:0,sum:0,max:0,finish(result){lock(false);gpuOut.textContent=result;status.textContent='Ready';}};
+ };
  document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&gpuSample)finishGpu('GPU measurement cancelled: tab hidden');
   if(document.hidden&&performanceSample){const p=performanceSample;performanceSample=null;p.finish('Measurement cancelled: tab hidden');}
  });
  window.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url);},{once:true});
@@ -349,7 +359,34 @@ function measureFrame(now){
   p.finish('FPS '+(1000*p.count/p.sum).toFixed(1)+' | avg '+(p.sum/p.count).toFixed(1)+' ms | max '+p.max.toFixed(1)+' ms');
  }
 }
-function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);gl.drawArrays(gl.TRIANGLES,0,6);if(capture)captureFrame(now);if(performanceSample)measureFrame(now);}
+// Timer queries are polled asynchronously; never block on a GPU result.
+function finishGpu(message){
+ const p=gpuSample;if(!p)return;gpuSample=null;
+ for(const q of p.pending)gpuTimer.deleteQueryEXT(q);
+ p.finish(message);
+}
+function timedDraw(now){
+ const p=gpuSample,e=gpuTimer;
+ if(!p){gl.drawArrays(gl.TRIANGLES,0,6);return;}
+ if(p.start===null)p.start=now;
+ if(gl.isContextLost()||gl.getParameter(e.GPU_DISJOINT_EXT)){
+  finishGpu('GPU timing invalid: disjoint/context lost');gl.drawArrays(gl.TRIANGLES,0,6);return;
+ }
+ while(p.pending.length&&e.getQueryObjectEXT(p.pending[0],e.QUERY_RESULT_AVAILABLE_EXT)){
+  const q=p.pending.shift(),ms=e.getQueryObjectEXT(q,e.QUERY_RESULT_EXT)/1e6;
+  e.deleteQueryEXT(q);p.count++;p.sum+=ms;p.max=Math.max(p.max,ms);
+ }
+ if(now-p.start>=5000){
+  gl.drawArrays(gl.TRIANGLES,0,6);
+  if(!p.pending.length)finishGpu(p.count?'GPU avg '+(p.sum/p.count).toFixed(2)+' ms | max '+p.max.toFixed(2)+' ms | n='+p.count:'GPU: no samples');
+  else if(now-p.start>=8000)finishGpu('GPU timing timeout');
+  return;
+ }
+ const q=p.pending.length<8?e.createQueryEXT():null;
+ if(q){e.beginQueryEXT(e.TIME_ELAPSED_EXT,q);gl.drawArrays(gl.TRIANGLES,0,6);e.endQueryEXT(e.TIME_ELAPSED_EXT);p.pending.push(q);}
+ else gl.drawArrays(gl.TRIANGLES,0,6);
+}
+function draw(now){raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}resize();const dt=Math.min((now-(last||now))/1000,.05);last=now;if(!paused){elapsed+=dt;travel+=dt*settings.speed*1.4;}gl.uniform2f(uniforms.resolution,canvas.width,canvas.height);gl.uniform1f(uniforms.time,elapsed);gl.uniform1f(uniforms.travel,travel);gl.uniform1f(uniforms.glow,settings.glow);gl.uniform1f(uniforms.look,settings.look);gl.uniform2f(uniforms.mouse,mouse.x,mouse.y);if(gpuSample)timedDraw(now);else gl.drawArrays(gl.TRIANGLES,0,6);if(capture)captureFrame(now);if(performanceSample)measureFrame(now);}
 for(const name of ['speed','glow','look']){const el=document.getElementById(name),out=document.getElementById(name+'Value');el.addEventListener('input',()=>{settings[name]=Number(el.value);out.textContent=settings[name].toFixed(2);});}
 pauseBtn.addEventListener('click',()=>{paused=!paused;syncPause();});document.getElementById('fullscreen').addEventListener('click',async()=>{const root=document.querySelector('.screen');try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}catch(e){notice.textContent='전체 화면을 사용할 수 없습니다.';notice.classList.add('show');}});document.getElementById('reset').addEventListener('click',()=>{elapsed=0;travel=0;mouse.x=.5;mouse.y=.5;});
 const qualityBtn=document.getElementById('quality');qualityBtn.addEventListener('click',()=>{settings.quality=settings.quality===1?.65:1;qualityBtn.textContent=settings.quality===1?'화질: 높음':'화질: 절약';resize();});
