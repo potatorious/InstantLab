@@ -39,6 +39,23 @@ vec2 scene(vec3 p){
   vec3 lantern=vec3(p.x-side*2.15,p.y-1.0-sin(u_time*.55+cell+side)*.12,z);
   float gem=octa(lantern,.75);if(gem<d){d=gem;id=4.;}
   float ring=max(abs(length(lantern.xy)-.72)-.035,abs(z)-.045);if(ring<d){d=ring;id=5.;}
+  // Two nested orbital bands rotate about different axes. Skip their
+  // detailed distance calculations when a bounding sphere cannot win.
+  float orbitBound=length(lantern)-1.06;
+  if(orbitBound<d){
+   float a=u_time*.23+cell*.37+side*.4;
+   float b=-u_time*.16+cell*.21+side*.8;
+   vec3 orbitA=lantern;
+   orbitA.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*orbitA.xz;
+   orbitA.yz=mat2(.707107,-.707107,.707107,.707107)*orbitA.yz;
+   vec3 orbitB=lantern;
+   orbitB.yz=mat2(cos(b),-sin(b),sin(b),cos(b))*orbitB.yz;
+   orbitB.xz=mat2(.5,-.866025,.866025,.5)*orbitB.xz;
+   float bandA=max(abs(length(orbitA.xy)-.86)-.025,abs(orbitA.z)-.032);
+   float bandB=max(abs(length(orbitB.xy)-1.01)-.022,abs(orbitB.z)-.030);
+   if(bandA<d){d=bandA;id=7.;}
+   if(bandB<d){d=bandB;id=8.;}
+  }
  }
  float path=box(vec3(p.x,p.y+2.74,0.),vec3(1.75,.065,200.));if(path<d){d=path;id=3.;}
  float stripe=box(vec3(abs(p.x)-1.58,p.y+2.66,0.),vec3(.025,.016,200.));if(stripe<d){d=stripe;id=5.;}
@@ -88,7 +105,7 @@ void main(){
   }
   else if(mat<3.5){col=vec3(.14,.18,.26)+vec3(.22,.24,.35)*diff;}
   else if(mat<4.5){float shimmer=.65+.35*sin(u_time*1.8+pos.y*3.);col=(vec3(.22,.34,.67)+diff*vec3(.36,.34,.33)+edge*vec3(.30,.48,.72))*shimmer*u_glow;}
-  else if(mat<5.5){col=vec3(.35,.65,.94)*u_glow;}else{float glyph=sin(pos.y*13.+sin(pos.z*8.))*sin(pos.z*19.);col=vec3(.18,.44,.53)+vec3(.22,.48,.53)*step(.4,glyph)*u_glow;}
+  else if(mat<5.5){col=vec3(.35,.65,.94)*u_glow;}else if(mat>6.5){col=(mat<7.5?vec3(.16,.36,.48):vec3(.25,.38,.52))*(.55+.45*diff+.35*edge)*u_glow;}else{float glyph=sin(pos.y*13.+sin(pos.z*8.))*sin(pos.z*19.);col=vec3(.18,.44,.53)+vec3(.22,.48,.53)*step(.4,glyph)*u_glow;}
   // Obsidian floor: inexpensive blurred virtual-crystal reflection.
   // Only upward-facing floor/path surfaces receive this material.
   if(mat<1.5||(mat>2.5&&mat<3.5)){
