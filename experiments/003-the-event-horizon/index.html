@@ -113,26 +113,14 @@ function flareAt(time,spin){
  const start=3+hash(cycle,821)*4,duration=4+hash(cycle,822)*3;
  const p=(age-start)/duration;
  if(p<=0||p>=1)return null;
- const radius=1.05+hash(cycle,823)*.65;
+ const radius=Math.max(.92,1.25+hash(cycle,823)*.65-.055*settings.gravity*(age-start));
  const angle=hash(cycle,824)*tau+spin*.40*Math.pow(1.25/radius,1.5);
  const envelope=Math.sin(Math.PI*p)**2;
  return {radius,angle,envelope,width:.13+.13*p};
 }
-function render(){
- projectStars(settings.inclination);
- const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
- const face=Math.max(0,Math.min(1,(inc-.27)/.38)),edgeView=Math.sqrt(1-inc*inc)/Math.sqrt(1-.27*.27);
- const flare=flareAt(clock,rotation);
- const lensMix=1-face*face*(3-2*face)*.85,archHeight=.82+.16*face,archWidth=1.65-.65*face;
- ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
- for(let i=0;i<cells.length;i++){
- const c=cells[i],{x,y,r}=c;
- let light=stars[i]*(1+.5*Math.sin(clock*.65+phases[i]));
- let color=starColor(phases[i]/tau),dominant=light;
- // Project a tilted disk onto the screen, with procedural rotating filaments.
- const dy=y/inc,dr=Math.hypot(x,dy),angle=Math.atan2(dy,x);
+// Shared emission field for direct and approximate lensed disk images.
+function material(dr,angle,inc,edgeView,flare){
  const inner=.79,outer=2.65;
- if(dr>inner&&dr<outer&&(r>.72||y>0)){
  const edge=Math.min(1,(dr-inner)*9)*Math.min(1,(outer-dr)*1.7);
  // Kepler-inspired angular speed: inner material moves faster.
  const omega=Math.pow(1.25/dr,1.5);
@@ -147,16 +135,35 @@ function render(){
  const turbulence=.44+filament*.86+.18*knots+.07*Math.sin(eddy*17+dr*25+clock*.23);
  const radial=Math.exp(-(dr-inner)*.95);
  const doppler=1-edgeView*(.32-.32*Math.cos(angle+.35));
- const emission=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);light+=emission;
- if(emission>dominant){dominant=emission;color=naturalColor?diskColor(dr,angle,inc):0;}
+ const emission=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);let light=emission;
+ let color=naturalColor?diskColor(dr,angle,inc):0;
  if(flare&&Math.abs(dr-flare.radius)<.45){
   const delta=angle-flare.angle;
   const angular=2*(1-Math.cos(delta));
   const radialGap=(dr-flare.radius)/flare.width;
   const glow=.72*flare.envelope*edge*doppler*Math.exp(-radialGap*radialGap-angular/(.045+.08*flare.width));
   light+=glow;
-  if(glow>dominant*.65){dominant=Math.max(dominant,glow);color=naturalColor?Math.max(5,diskColor(dr,angle,inc)):0;}
+  if(glow>emission*.65){color=naturalColor?Math.max(5,diskColor(dr,angle,inc)):0;}
  }
+ return {light,color};
+}
+function render(){
+ projectStars(settings.inclination);
+ const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
+ const face=Math.max(0,Math.min(1,(inc-.12)/.53)),edgeView=Math.sqrt(1-inc*inc)/Math.sqrt(1-.27*.27);
+ const flare=flareAt(clock,rotation);
+ const lensMix=1-face*face*(3-2*face)*.85,archHeight=.76+.22*face,archWidth=1.82-.82*face;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+ for(let i=0;i<cells.length;i++){
+ const c=cells[i],{x,y,r}=c;
+ let light=stars[i]*(1+.5*Math.sin(clock*.65+phases[i]));
+ let color=starColor(phases[i]/tau),dominant=light;
+ // Project a tilted disk onto the screen, with procedural rotating filaments.
+ const dy=y/inc,dr=Math.hypot(x,dy),angle=Math.atan2(dy,x);
+ const inner=.79,outer=2.65;
+ if(dr>inner&&dr<outer&&(r>.72||y>0)){
+ const sample=material(dr,angle,inc,edgeView,flare);
+ light+=sample.light;if(sample.light>dominant){dominant=sample.light;color=sample.color;}
  }
  // Artistic lensing approximation: a narrow photon ring and a bent rear disk.
  if(r>.72){
@@ -167,7 +174,15 @@ function render(){
  const upper=Math.exp(-Math.pow((y+arch)*12,2));
  const lower=Math.exp(-Math.pow((y-arch*.98)*19,2));
  const taper=Math.exp(-x*x*.65);
- const arcLight=(upper*.63+lower*.23)*lensMix*taper*(.7+.3*Math.sin(x*18+rotation+Math.abs(y)*12));light+=arcLight;if(arcLight>dominant){dominant=arcLight;color=4;}
+ if(upper+lower>.002){
+ const az=Math.acos(Math.max(-1,Math.min(1,x/archWidth)));
+ const sourceRadius=1.48;
+ const rear=material(sourceRadius,-az,inc,edgeView,flare);
+ const front=material(sourceRadius,az,inc,edgeView,flare);
+ const u=upper*.63*(.45+rear.light),l=lower*.23*(.45+front.light);
+ const arcLight=(u+l)*lensMix*taper;
+ light+=arcLight;if(arcLight>dominant){dominant=arcLight;color=u>l?rear.color:front.color;}
+ }
  }
  }
  light=Math.max(0,Math.min(1,light*settings.brightness));
