@@ -123,3 +123,5 @@
 **2026-12-24 — Compact status:** Moved visual status into Diagnostics summary, right aligned with short colored labels and full message tooltip. Retained visually hidden live status element. Syntax checked, shader unchanged; browser layout pending. Commit `809e6bb9`.
 
 **2026-12-24 — Compact header:** User screenshot confirmed inline Ready status. Moved shortcut to right of developer heading, removed redundant toggle label, retained tooltip and narrow-width wrapping. Syntax checked, shader unchanged; browser layout pending. Commit `200ce1c8`.
+
+**2026-12-24 — Shared DevKit first extraction:** User confirmed JSON export and requested retaining file export. Added `shared/devkit.js` with renderer-independent section/group/graph/status helpers and integrated 001 via relative script path; no cross-experiment imports or external dependency. Scene-specific capture, timing and snapshot orchestration remain inline. Syntax checked both scripts, shader unchanged. Browser regression and 002 integration pending; not full modularization. Commits `cbdc68fb`, `2196f6d3`.
