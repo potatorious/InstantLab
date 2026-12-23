@@ -74,6 +74,25 @@ void main(){
  float t=0.,mat=0.;vec3 pos=ro;
  for(int i=0;i<82;i++){pos=ro+rd*t;vec2 h=scene(pos);if(h.x<.012){mat=h.y;break;}t+=max(.028,h.x*.78);if(t>FAR)break;}
  vec3 col=background(rd);
+ // Distant sky is direction-anchored, not screen- or camera-position-anchored.
+ // Only unobstructed rays see stars; solid surfaces retain the original fog.
+ if(mat<.5||t>=FAR){
+  vec2 sky=vec2(atan(rd.x,rd.z),asin(clamp(rd.y,-1.,1.)));
+  float cloud=.5+.5*sin(sky.x*5.+sin(sky.y*9.))*sin(sky.y*7.+sin(sky.x*8.));
+  float veil=exp(-pow((sky.y-.12-.15*sin(sky.x*3.))*4.,2.));
+  col+=vec3(.016,.012,.036)*cloud*cloud*veil;
+  vec2 field=sky*180.;
+  vec2 tile=floor(field);
+  float seed=tile.x+tile.y*173.;
+  vec2 offset=vec2(hash(seed+11.3),hash(seed+29.7))*.64+.18;
+  float radius=length(fract(field)-offset);
+  float aa=max(.075,180.*1.65/u_resolution.y);
+  float point=1.-smoothstep(.025,.025+aa,radius);
+  float presence=step(.945,hash(seed+4.1));
+  float brightness=.20+.55*hash(seed+7.7);
+  float twinkle=.88+.12*sin(u_time*.45+seed*.17);
+  col+=presence*point*brightness*twinkle*vec3(.68,.80,1.);
+ }
  if(mat>0.&&t<FAR){
   vec3 n=normal(pos);vec3 light=normalize(vec3(.35,.75,-.55));
   float diff=max(dot(n,light),0.);
