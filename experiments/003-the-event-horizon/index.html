@@ -10,17 +10,20 @@
 <label>밀도<input id="density" type="range" min="8" max="16" step="1" value="10"></label>
 <label>유입<input id="gravity" type="range" min="0" max="2" step=".05" value=".6"></label>
 <label>밝기<input id="brightness" type="range" min=".5" max="2" step=".05" value="1"></label>
-<button id="pause">⏸ 멈춤</button><button id="reset">↺ 초기화</button><button id="fullscreen">전체 화면</button></div></footer></div></main>
+<button id="autoView" aria-pressed="false">자동 시점 OFF</button><button id="pause">⏸ 멈춤</button><button id="reset">↺ 초기화</button><button id="fullscreen">전체 화면</button></div></footer></div></main>
 <script src="../../shared/devkit.js"></script>
 <script>
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d',{alpha:false});
 if(!ctx){const n=document.getElementById('notice');n.hidden=false;n.textContent='Canvas 2D is unavailable.';return;}
 const ids=['speed','inclination','density','gravity','brightness'],defaults=[.6,.27,10,.6,1],settings={};
-for(let i=0;i<ids.length;i++){const el=document.getElementById(ids[i]);settings[ids[i]]=defaults[i];el.addEventListener('input',()=>{settings[ids[i]]=Number(el.value);dirty=true;});}
+for(let i=0;i<ids.length;i++){const el=document.getElementById(ids[i]);settings[ids[i]]=defaults[i];el.addEventListener('input',()=>{settings[ids[i]]=Number(el.value);if(ids[i]==='inclination')setAuto(false);dirty=true;});}
 const ramp=' .,:;irsXA253hMHGS#9B&@',tau=Math.PI*2;
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,rotation=0,inflow=0,clock=0,last=0,dirty=true,raf=0,atlas=null,atlasKey='',layout=null;
-const pause=document.getElementById('pause');
+const pause=document.getElementById('pause'),autoBtn=document.getElementById('autoView');
+let autoView=false,viewPhase=0;
+function setAuto(on){autoView=on;autoBtn.setAttribute('aria-pressed',String(on));autoBtn.textContent='자동 시점 '+(on?'ON':'OFF');if(on)viewPhase=Math.asin(Math.max(-1,Math.min(1,(settings.inclination-.385)/.265)));}
+autoBtn.onclick=()=>setAuto(!autoView);
 function sync(){pause.textContent=paused?'▶ 재생':'⏸ 멈춤';}
 function hash(x,y){let n=Math.imul(x,374761393)+Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
 function resize(){
@@ -61,6 +64,8 @@ function resize(){
 }
 function render(){
  const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
+ const face=Math.max(0,Math.min(1,(inc-.27)/.38)),edgeView=Math.sqrt(1-inc*inc)/Math.sqrt(1-.27*.27);
+ const lensMix=1-face*face*(3-2*face)*.85,archHeight=.82+.16*face,archWidth=1.65-.65*face;
  ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
  for(let i=0;i<cells.length;i++){
  const c=cells[i],{x,y,r}=c;
@@ -82,19 +87,19 @@ function render(){
  const knots=Math.pow(cloud,4)*(.5+.5*Math.sin(eddy*9-dr*14+clock*.43));
  const turbulence=.44+filament*.86+.18*knots+.07*Math.sin(eddy*17+dr*25+clock*.23);
  const radial=Math.exp(-(dr-inner)*.95);
- const doppler=.68+.32*Math.cos(angle+.35);
+ const doppler=1-edgeView*(.32-.32*Math.cos(angle+.35));
  light+=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);
  }
  // Artistic lensing approximation: a narrow photon ring and a bent rear disk.
  if(r>.72){
  const ring=Math.exp(-Math.pow((r-.78)*28,2));
  light+=ring*(.25+.24*Math.sin(Math.atan2(y,x)*3-rotation*.4)+.3);
- if(Math.abs(x)<1.65){
- const arch=.82*Math.sqrt(Math.max(0,1-x*x/2.72));
+ if(Math.abs(x)<archWidth){
+ const arch=archHeight*Math.sqrt(Math.max(0,1-x*x/(archWidth*archWidth)));
  const upper=Math.exp(-Math.pow((y+arch)*12,2));
  const lower=Math.exp(-Math.pow((y-arch*.98)*19,2));
  const taper=Math.exp(-x*x*.65);
- light+=(upper*.63+lower*.23)*taper*(.7+.3*Math.sin(x*18+rotation+Math.abs(y)*12));
+ light+=(upper*.63+lower*.23)*lensMix*taper*(.7+.3*Math.sin(x*18+rotation+Math.abs(y)*12));
  }
  }
  light=Math.max(0,Math.min(1,light*settings.brightness));
@@ -118,10 +123,10 @@ function render(){
  }
  ctx.globalAlpha=1;
 }
-const dev=window.InstantLabDevKit?.attach({canvas,experiment:'003-the-event-horizon',root:document.querySelector('.screen'),renderer:'Canvas 2D',getScene:()=>({time:clock,rotation,inflow,paused,settings:{...settings},grid:layout?{columns:layout.cols,rows:layout.rows,cells:layout.cells.length}:null})});
-function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation+=dt*settings.speed;inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;dirty=true;}if(dirty){render();dirty=false;}dev?.frame(now);}
+const dev=window.InstantLabDevKit?.attach({canvas,experiment:'003-the-event-horizon',root:document.querySelector('.screen'),renderer:'Canvas 2D',getScene:()=>({time:clock,rotation,inflow,paused,autoView,settings:{...settings},grid:layout?{columns:layout.cols,rows:layout.rows,cells:layout.cells.length}:null})});
+function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation+=dt*settings.speed;inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;if(autoView){viewPhase+=dt*tau/80;settings.inclination=.385+.265*Math.sin(viewPhase);document.getElementById('inclination').value=settings.inclination;}dirty=true;}if(dirty){render();dirty=false;}dev?.frame(now);}
 pause.onclick=()=>{paused=!paused;sync();};
-document.getElementById('reset').onclick=()=>{rotation=inflow=clock=0;ids.forEach((id,i)=>{settings[id]=defaults[i];document.getElementById(id).value=defaults[i];});dirty=true;};
+document.getElementById('reset').onclick=()=>{setAuto(false);viewPhase=0;rotation=inflow=clock=0;ids.forEach((id,i)=>{settings[id]=defaults[i];document.getElementById(id).value=defaults[i];});dirty=true;};
 document.getElementById('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('.screen').requestFullscreen();}catch(e){console.warn(e);}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','BUTTON','A'].includes(document.activeElement?.tagName)){e.preventDefault();paused=!paused;sync();}});
 window.addEventListener('pagehide',()=>cancelAnimationFrame(raf),{once:true});sync();raf=requestAnimationFrame(frame);
