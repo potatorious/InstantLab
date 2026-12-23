@@ -2,9 +2,14 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Event Horizon | InstantLab</title>
 <style>
 :root{color-scheme:dark;font:13px/1.4 "Lucida Console","Courier New",monospace;color:#c9dbe7;background:#02040b}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}.screen{height:100dvh;padding:clamp(6px,1vw,12px)}.terminal{height:100%;border:1px solid #344d65;display:grid;grid-template-rows:auto minmax(0,1fr) auto}.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#050a15;min-height:42px}.header{border-bottom:1px solid #344d65}.footer{border-top:1px solid #344d65;justify-content:space-between}.bar a{color:inherit;text-decoration:none}h1{font:inherit;margin:0;color:#ffdd94}.stage{min-height:0;position:relative;background:#000}canvas{display:block;width:100%;height:100%}.controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}label{display:flex;align-items:center;gap:5px}input[type=range]{width:clamp(55px,7vw,90px);accent-color:#8fe4f5}button{background:#040b17;border:1px solid #5596ab;color:#8fe4f5;padding:7px 10px;min-height:36px;font:inherit;cursor:pointer}button:hover{background:#172535}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #ffdd94;outline-offset:2px}.hint{color:#a3b9ce;font-size:11px}.notice{position:absolute;inset:40% 10% auto;text-align:center;color:#ddd}@media(max-width:620px){.bar{gap:7px;padding:6px 8px}.hint{display:none}button{padding:6px}}
+
+/* A single scrollable control row preserves the canvas on small screens. */
+.footer{flex-wrap:nowrap;gap:12px;min-width:0}.footer .hint{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.controls{flex:0 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#344d65 transparent;padding:2px 2px 4px;overscroll-behavior-x:contain}.controls>*{flex-shrink:0;white-space:nowrap}.controls input[type=range]{flex-shrink:0}
+@media(max-width:1500px){.footer .hint{display:none}.controls{flex:1 1 100%}}
+@media(max-width:620px){.controls{gap:8px}.controls button{min-height:40px}.controls input[type=range]{width:76px}}
 </style></head><body><main class="screen"><div class="terminal"><header class="bar header"><a href="../../">INSTANTLAB</a><span>›</span><a href="../../">experiments</a><span>›</span><h1>the event horizon</h1></header>
 <div class="stage"><canvas id="scene" aria-label="회전하는 ASCII 블랙홀"></canvas><p id="notice" class="notice" hidden></p></div>
-<footer class="bar footer"><span class="hint">BEYOND THE POINT OF NO RETURN · ASCII / CANVAS 2D</span><div class="controls">
+<footer class="bar footer"><span class="hint">BEYOND THE POINT OF NO RETURN · ASCII / CANVAS 2D</span><div class="controls" tabindex="0" role="region" aria-label="제어판, 가로로 스크롤하여 모든 조작 버튼 보기">
 <label>회전<input id="speed" type="range" min="0" max="2" step=".05" value=".6"></label>
 <label>각도<input id="inclination" type="range" min=".12" max=".65" step=".01" value=".27"></label>
 <label>밀도<input id="density" type="range" min="8" max="16" step="1" value="10"></label>
