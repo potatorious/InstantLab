@@ -14,17 +14,17 @@
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),notice=document.getElementById('notice');
 const debug=new URLSearchParams(location.search).get('debug')==='1';
-const logs=[];let logView=null;
+const logs=[];let logView=null,monitor=null,devPanel=null,initPanel=null,devOpen=false;
 function record(level,message){
- if(!debug)return;
  logs.push(new Date().toISOString().slice(11,23)+' ['+level+'] '+String(message).slice(0,2000));
  if(logs.length>50)logs.shift();
  if(logView)logView.textContent=logs.join('\n');
 }
-if(debug){
- const monitor=document.createElement('details');monitor.style.cssText='background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:8px;font:12px monospace;position:fixed;left:12px;top:60px;z-index:1001;max-width:min(420px,90vw)';
+function initMonitor(){
+ if(monitor)return;
+ monitor=document.createElement('details');monitor.style.cssText='background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:8px;font:12px monospace;position:fixed;left:12px;top:60px;z-index:1001;max-width:min(420px,90vw)';
  monitor.innerHTML='<summary>Console Monitor</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto"></pre><button type="button">Copy Logs</button>';
- document.querySelector('.screen').append(monitor);logView=monitor.querySelector('pre');
+ document.querySelector('.screen').append(monitor);logView=monitor.querySelector('pre');logView.textContent=logs.join('\n');
  monitor.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(logs.join('\n'));monitor.querySelector('summary').textContent='Console Monitor · copied';}catch(e){monitor.querySelector('summary').textContent='Console Monitor · copy failed';}};
  for(const level of ['warn','error']){const original=console[level];console[level]=function(...args){original.apply(console,args);record(level.toUpperCase(),args.map(a=>{try{return a instanceof Error?a.stack||a.message:String(a);}catch(e){return '[unprintable]';}}).join(' '));};}
  window.addEventListener('error',e=>record('ERROR',e.message||'Resource load failed'),true);
@@ -32,6 +32,18 @@ if(debug){
  canvas.addEventListener('webglcontextlost',()=>record('ERROR','WebGL context lost'));
  record('INFO','Debug monitor initialized');
 }
+function toggleDev(open){
+ devOpen=open;
+ if(open){initMonitor();if(initPanel&&!devPanel)initPanel();}
+ if(monitor)monitor.style.display=open?'':'none';
+ if(devPanel)devPanel.style.display=open?'grid':'none';
+}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&e.code==='KeyL'&&!e.repeat){
+  e.preventDefault();toggleDev(!devOpen);
+ }
+});
+if(debug)toggleDev(true);
 const gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'high-performance'});
 if(!gl){record('ERROR','WebGL unavailable');notice.textContent='이 브라우저에서 WebGL을 사용할 수 없습니다. 브라우저의 하드웨어 가속을 확인해 주세요.';notice.classList.add('show');return;}
 record('INFO','WebGL initialized');
@@ -311,11 +323,12 @@ function syncPause(){pauseBtn.textContent=paused?'▶ 재생':'⏸ 멈춤';}
 function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.5)*settings.quality;const w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
 // Opt-in capture tools: copy the rendered buffer before the browser clears it.
 let capture=null,performanceSample=null,gpuSample=null,gpuTimer=null;
-if(debug){
+initPanel=function(){
+ if(devPanel)return;
  gpuTimer=gl.getExtension('EXT_disjoint_timer_query');
- const panel=document.createElement('div');
+ const panel=devPanel=document.createElement('div');
  panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto';
- panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot &amp; Copy</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Sequence &amp; Copy (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><canvas data-graph width="280" height="100" style="width:280px;max-width:100%;height:100px" aria-label="GPU frame time graph"></canvas><span data-stats>GPU graph: run test</span><button type="button" disabled>Copy Image</button><button type="button">Copy Diagnostics</button><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
+ panel.innerHTML='<strong>DEVELOPER MODE</strong><span style="color:#a3b9ce">Ctrl+Shift+L · toggle</span><button type="button">Screenshot &amp; Copy</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Sequence &amp; Copy (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><canvas data-graph width="280" height="100" style="width:280px;max-width:100%;height:100px" aria-label="GPU frame time graph"></canvas><span data-stats>GPU graph: run test</span><button type="button" disabled>Copy Image</button><button type="button">Copy Diagnostics</button><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
  document.querySelector('.screen').append(panel);
  const [single,sequence,perf,gpu,copyImage,copyDiagnostics]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
  const gpuOut=panel.querySelector('[data-gpu]'),graph=panel.querySelector('[data-graph]'),stats=panel.querySelector('[data-stats]');
@@ -384,7 +397,8 @@ if(debug){
   if(document.hidden&&performanceSample){const p=performanceSample;performanceSample=null;p.finish('Measurement cancelled: tab hidden');}
  });
  window.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url);},{once:true});
-}
+};
+if(devOpen)initPanel();
 function captureFrame(now){
  const c=capture;if(!c||now<c.next)return;
  try{
