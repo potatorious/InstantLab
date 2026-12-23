@@ -3,14 +3,14 @@
 <style>
 :root{color-scheme:dark;font:13px/1.4 "Lucida Console","Courier New",monospace;color:#c9dbe7;background:#02040b}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}.screen{height:100dvh;padding:clamp(6px,1vw,12px)}.terminal{height:100%;border:1px solid #344d65;display:grid;grid-template-rows:auto minmax(0,1fr) auto}.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#050a15;min-height:42px}.header{border-bottom:1px solid #344d65}.footer{border-top:1px solid #344d65;justify-content:space-between}.bar a{color:inherit;text-decoration:none}h1{font:inherit;margin:0;color:#ffdd94}.stage{min-height:0;position:relative;background:#000}canvas{display:block;width:100%;height:100%}.controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}label{display:flex;align-items:center;gap:5px}input[type=range]{width:clamp(55px,7vw,90px);accent-color:#8fe4f5}button{background:#040b17;border:1px solid #5596ab;color:#8fe4f5;padding:7px 10px;min-height:36px;font:inherit;cursor:pointer}button:hover{background:#172535}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #ffdd94;outline-offset:2px}.hint{color:#a3b9ce;font-size:11px}.notice{position:absolute;inset:40% 10% auto;text-align:center;color:#ddd}@media(max-width:620px){.bar{gap:7px;padding:6px 8px}.hint{display:none}button{padding:6px}}
 </style></head><body><main class="screen"><div class="terminal"><header class="bar header"><a href="../../">INSTANTLAB</a><span>›</span><a href="../../">experiments</a><span>›</span><h1>the event horizon</h1></header>
-<div class="stage"><canvas id="scene" aria-label="회전하는 흑백 ASCII 블랙홀"></canvas><p id="notice" class="notice" hidden></p></div>
+<div class="stage"><canvas id="scene" aria-label="회전하는 ASCII 블랙홀"></canvas><p id="notice" class="notice" hidden></p></div>
 <footer class="bar footer"><span class="hint">BEYOND THE POINT OF NO RETURN · ASCII / CANVAS 2D</span><div class="controls">
 <label>회전<input id="speed" type="range" min="0" max="2" step=".05" value=".6"></label>
 <label>각도<input id="inclination" type="range" min=".12" max=".65" step=".01" value=".27"></label>
 <label>밀도<input id="density" type="range" min="8" max="16" step="1" value="10"></label>
 <label>유입<input id="gravity" type="range" min="0" max="2" step=".05" value=".6"></label>
 <label>밝기<input id="brightness" type="range" min=".5" max="2" step=".05" value="1"></label>
-<button id="autoView" aria-pressed="false">자동 시점 OFF</button><button id="pause">⏸ 멈춤</button><button id="reset">↺ 초기화</button><button id="fullscreen">전체 화면</button></div></footer></div></main>
+<button id="colorMode" aria-pressed="false">색상: 흑백</button><button id="autoView" aria-pressed="false">자동 시점 OFF</button><button id="pause">⏸ 멈춤</button><button id="reset">↺ 초기화</button><button id="fullscreen">전체 화면</button></div></footer></div></main>
 <script src="../../shared/devkit.js"></script>
 <script>
 (()=>{'use strict';
@@ -19,6 +19,13 @@ if(!ctx){const n=document.getElementById('notice');n.hidden=false;n.textContent=
 const ids=['speed','inclination','density','gravity','brightness'],defaults=[.6,.27,10,.6,1],settings={};
 for(let i=0;i<ids.length;i++){const el=document.getElementById(ids[i]);settings[ids[i]]=defaults[i];el.addEventListener('input',()=>{settings[ids[i]]=Number(el.value);if(ids[i]==='inclination')setAuto(false);dirty=true;});}
 const ramp=' .,:;irsXA253hMHGS#9B&@',tau=Math.PI*2;
+// Cached visible-light-inspired palette, not measured spectral temperatures.
+const palette=['#ffffff','#ffb078','#ffd0a0','#ffe3c6','#fff2e4','#f5f6ff','#d8e6ff','#b8d2ff'];
+const colorBtn=document.getElementById('colorMode');let naturalColor=false;
+function setColor(on){naturalColor=on;colorBtn.textContent='색상: '+(on?'자연색':'흑백');colorBtn.setAttribute('aria-pressed',String(on));dirty=true;}
+colorBtn.onclick=()=>setColor(!naturalColor);
+function diskColor(radius){return Math.max(1,Math.min(6,Math.round(6-(radius-.79)/1.86*5)));}
+function starColor(seed){return seed<.12?1:seed<.30?3:seed<.58?4:seed<.85?5:7;}
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,rotation=0,inflow=0,clock=0,last=0,dirty=true,raf=0,atlas=null,atlasKey='',layout=null;
 const pause=document.getElementById('pause'),autoBtn=document.getElementById('autoView');
 let autoView=false,viewPhase=0;
@@ -33,9 +40,8 @@ function resize(){
  const ch=Math.max(1,Math.round(settings.density*dpr)),cw=Math.max(1,Math.round(ch*.62));
  const cols=Math.max(1,Math.floor(w/cw)),rows=Math.max(1,Math.floor(h/ch));
  const scale=Math.min(w*.23,h*.35),ox=(w-cols*cw)/2,oy=(h-rows*ch)/2;
- atlas=document.createElement('canvas');atlas.width=cw*ramp.length;atlas.height=ch;
- const a=atlas.getContext('2d');a.font=ch+'px monospace';a.textAlign='center';a.textBaseline='middle';a.fillStyle='#fff';
- for(let i=1;i<ramp.length;i++)a.fillText(ramp[i],(i+.5)*cw,ch*.53);
+ atlas=document.createElement('canvas');atlas.width=cw*ramp.length;atlas.height=ch*palette.length;
+ const a=atlas.getContext('2d');a.font=ch+'px monospace';a.textAlign='center';a.textBaseline='middle';for(let p=0;p<palette.length;p++){a.fillStyle=palette[p];for(let i=1;i<ramp.length;i++)a.fillText(ramp[i],(i+.5)*cw,(p+.53)*ch);}
  const cells=[];
  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
  const px=ox+col*cw,py=oy+row*ch,x=(px+cw/2-w/2)/scale,y=(py+ch/2-h/2)/scale;
@@ -70,6 +76,7 @@ function render(){
  for(let i=0;i<cells.length;i++){
  const c=cells[i],{x,y,r}=c;
  let light=stars[i]*(1+.5*Math.sin(clock*.65+phases[i]));
+ let color=starColor(phases[i]/tau),dominant=light;
  // Project a tilted disk onto the screen, with procedural rotating filaments.
  const dy=y/inc,dr=Math.hypot(x,dy),angle=Math.atan2(dy,x);
  const inner=.79,outer=2.65;
@@ -88,23 +95,24 @@ function render(){
  const turbulence=.44+filament*.86+.18*knots+.07*Math.sin(eddy*17+dr*25+clock*.23);
  const radial=Math.exp(-(dr-inner)*.95);
  const doppler=1-edgeView*(.32-.32*Math.cos(angle+.35));
- light+=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);
+ const emission=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);light+=emission;
+ if(emission>dominant){dominant=emission;color=diskColor(dr);}
  }
  // Artistic lensing approximation: a narrow photon ring and a bent rear disk.
  if(r>.72){
  const ring=Math.exp(-Math.pow((r-.78)*28,2));
- light+=ring*(.25+.24*Math.sin(Math.atan2(y,x)*3-rotation*.4)+.3);
+ const ringLight=ring*(.25+.24*Math.sin(Math.atan2(y,x)*3-rotation*.4)+.3);light+=ringLight;if(ringLight>dominant){dominant=ringLight;color=5;}
  if(Math.abs(x)<archWidth){
  const arch=archHeight*Math.sqrt(Math.max(0,1-x*x/(archWidth*archWidth)));
  const upper=Math.exp(-Math.pow((y+arch)*12,2));
  const lower=Math.exp(-Math.pow((y-arch*.98)*19,2));
  const taper=Math.exp(-x*x*.65);
- light+=(upper*.63+lower*.23)*lensMix*taper*(.7+.3*Math.sin(x*18+rotation+Math.abs(y)*12));
+ const arcLight=(upper*.63+lower*.23)*lensMix*taper*(.7+.3*Math.sin(x*18+rotation+Math.abs(y)*12));light+=arcLight;if(arcLight>dominant){dominant=arcLight;color=4;}
  }
  }
  light=Math.max(0,Math.min(1,light*settings.brightness));
  const index=Math.min(ramp.length-1,Math.floor(light*(ramp.length-1)+.35));
- if(index){ctx.globalAlpha=.28+.72*Math.sqrt(light);ctx.drawImage(atlas,index*cw,0,cw,ch,c.px,c.py,cw,ch);}
+ if(index){ctx.globalAlpha=.28+.72*Math.sqrt(light);ctx.drawImage(atlas,index*cw,naturalColor?color*ch:0,cw,ch,c.px,c.py,cw,ch);}
  }
  // Sparse luminous parcels spiral inward; fade before recycling.
  const {cols,rows,scale,ox,oy}=layout;
@@ -119,14 +127,14 @@ function render(){
   const fade=Math.min(1,p*8,(1-p)*8);
   if(fade<=0)continue;
   ctx.globalAlpha=Math.min(.65,fade*.36*settings.brightness);
-  ctx.drawImage(atlas,(ramp.length-3)*cw,0,cw,ch,ox+col*cw,oy+row*ch,cw,ch);
+  ctx.drawImage(atlas,(ramp.length-3)*cw,naturalColor?diskColor(radius)*ch:0,cw,ch,ox+col*cw,oy+row*ch,cw,ch);
  }
  ctx.globalAlpha=1;
 }
-const dev=window.InstantLabDevKit?.attach({canvas,experiment:'003-the-event-horizon',root:document.querySelector('.screen'),renderer:'Canvas 2D',getScene:()=>({time:clock,rotation,inflow,paused,autoView,settings:{...settings},grid:layout?{columns:layout.cols,rows:layout.rows,cells:layout.cells.length}:null})});
+const dev=window.InstantLabDevKit?.attach({canvas,experiment:'003-the-event-horizon',root:document.querySelector('.screen'),renderer:'Canvas 2D',getScene:()=>({time:clock,rotation,inflow,paused,autoView,colorMode:naturalColor?'natural':'monochrome',settings:{...settings},grid:layout?{columns:layout.cols,rows:layout.rows,cells:layout.cells.length}:null})});
 function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation+=dt*settings.speed;inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;if(autoView){viewPhase+=dt*tau/80;settings.inclination=.385+.265*Math.sin(viewPhase);document.getElementById('inclination').value=settings.inclination;}dirty=true;}if(dirty){render();dirty=false;}dev?.frame(now);}
 pause.onclick=()=>{paused=!paused;sync();};
-document.getElementById('reset').onclick=()=>{setAuto(false);viewPhase=0;rotation=inflow=clock=0;ids.forEach((id,i)=>{settings[id]=defaults[i];document.getElementById(id).value=defaults[i];});dirty=true;};
+document.getElementById('reset').onclick=()=>{setAuto(false);setColor(false);viewPhase=0;rotation=inflow=clock=0;ids.forEach((id,i)=>{settings[id]=defaults[i];document.getElementById(id).value=defaults[i];});dirty=true;};
 document.getElementById('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('.screen').requestFullscreen();}catch(e){console.warn(e);}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','BUTTON','A'].includes(document.activeElement?.tagName)){e.preventDefault();paused=!paused;sync();}});
 window.addEventListener('pagehide',()=>cancelAnimationFrame(raf),{once:true});sync();raf=requestAnimationFrame(frame);
