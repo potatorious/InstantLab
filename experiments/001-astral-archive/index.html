@@ -294,21 +294,28 @@ if(new URLSearchParams(location.search).get('debug')==='1'){
  gpuTimer=gl.getExtension('EXT_disjoint_timer_query');
  const panel=document.createElement('div');
  panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;max-width:calc(100vw - 24px)';
- panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Capture Sequence (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
+ panel.innerHTML='<strong>DEVELOPER MODE</strong><button type="button">Screenshot &amp; Copy</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Sequence &amp; Copy (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><button type="button" disabled>Copy Image</button><button type="button">Copy Diagnostics</button><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
  document.querySelector('.screen').append(panel);
- const [single,sequence,perf,gpu]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
+ const [single,sequence,perf,gpu,copyImage,copyDiagnostics]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
  const gpuOut=panel.querySelector('[data-gpu]');
  function lock(b){single.disabled=sequence.disabled=perf.disabled=interval.disabled=b;gpu.disabled=b||!gpuTimer;}
  lock(false);if(!gpuTimer)gpuOut.textContent='GPU timing unsupported';
- let url=null;
+ let url=null,latestBlob=null;
+ const clipboardOK=!!(navigator.clipboard?.write&&window.ClipboardItem);
+ function copyPng(blob){return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);}
+ copyImage.onclick=async()=>{if(!latestBlob)return;try{await copyPng(latestBlob);status.textContent='Image copied! Paste with Ctrl+V';}catch(e){status.textContent='Copy failed; use Save PNG';}};
+ copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Last GPU test: '+gpuOut.textContent].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
  function start(count){
   if(capture||performanceSample||gpuSample)return;
   if(url){URL.revokeObjectURL(url);url=null;}
-  link.hidden=true;lock(true);
-  capture={count,interval:Number(interval.value),index:0,start:null,next:0,sheet:null,ctx:null,status,finish(blob){
-   lock(false);
-   if(!blob){status.textContent='PNG export failed';return;}
-   url=URL.createObjectURL(blob);link.href=url;link.download='astral-archive-'+Date.now()+'.png';link.hidden=false;status.textContent='Ready to save';
+  link.hidden=true;latestBlob=null;copyImage.disabled=true;lock(true);
+  let resolveBlob,rejectBlob,autoCopy=null;
+  if(clipboardOK){const pending=new Promise((resolve,reject)=>{resolveBlob=resolve;rejectBlob=reject;});pending.catch(()=>{});try{autoCopy=copyPng(pending).then(()=>true,()=>false);}catch(e){autoCopy=null;}}
+  capture={count,interval:Number(interval.value),index:0,start:null,next:0,sheet:null,ctx:null,status,async finish(blob){
+   if(!blob){rejectBlob?.(new Error('PNG export failed'));lock(false);status.textContent='PNG export failed';return;}
+   latestBlob=blob;url=URL.createObjectURL(blob);link.href=url;link.download='astral-archive-'+Date.now()+'.png';link.hidden=false;
+   resolveBlob?.(blob);const copied=autoCopy?await autoCopy:false;
+   lock(false);copyImage.disabled=!clipboardOK;status.textContent=copied?'Image copied! Paste with Ctrl+V':'Ready: Copy Image or Save PNG';
   }};
   status.textContent='Capturing…';
  }
@@ -328,6 +335,7 @@ if(new URLSearchParams(location.search).get('debug')==='1'){
   gpuSample={start:null,pending:[],count:0,sum:0,max:0,finish(result){lock(false);gpuOut.textContent=result;status.textContent='Ready';}};
  };
  document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&capture){const c=capture;capture=null;c.finish(null);}
   if(document.hidden&&gpuSample)finishGpu('GPU measurement cancelled: tab hidden');
   if(document.hidden&&performanceSample){const p=performanceSample;performanceSample=null;p.finish('Measurement cancelled: tab hidden');}
  });
