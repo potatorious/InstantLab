@@ -340,6 +340,11 @@ initPanel=function(){
   const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:inherit';
   el.append(summary,pre);panel.append(el);return {el,pre};
  }
+ const pacing=section('Frame Pacing Graph');
+ const pacingGraph=document.createElement('canvas');pacingGraph.width=280;pacingGraph.height=100;pacingGraph.style.cssText='width:280px;max-width:100%;height:100px';pacingGraph.setAttribute('aria-label','Animation frame interval graph');
+ pacing.el.insertBefore(pacingGraph,pacing.pre);pacing.pre.textContent='Run Performance (5s)';
+ let lastPacingDetails='Not measured',lastPacingSamples=[];
+ pacing.el.addEventListener('toggle',()=>{if(pacing.el.open)plot(lastPacingSamples,pacingGraph);});
  const inspector=section('Scene Inspector'),device=section('Device Info');
  panel.append(monitor);
  let hardware=null;
@@ -362,9 +367,9 @@ initPanel=function(){
   if(device.el.open){const v=deviceState();device.pre.textContent=['API: '+v.api,'Renderer: '+v.renderer,'Vendor: '+v.vendor,'Unmasked: '+v.rendererUnmasked,'GLSL: '+v.shaderLanguage,'GPU timer: '+v.gpuTimer,'DPR: '+v.dpr,'Viewport: '+v.viewport.join('x'),'Render: '+v.resolution.join('x'),'Pixels: '+v.pixels,'Browser: '+v.browser].join('\n');}
  };
  let lastGpuDetails='Not measured';
- function plot(samples){
-  const ctx=graph.getContext('2d');if(!ctx)return;
-  const w=graph.width,h=graph.height,left=32,bottom=80,top=8;
+ function plot(samples,target=graph){
+  const ctx=target.getContext('2d');if(!ctx)return;
+  const w=target.width,h=target.height,left=32,bottom=80,top=8;
   const max=Math.max(20,...samples.map(v=>v.ms))*1.05;
   const y=ms=>bottom-(bottom-top)*ms/max;
   ctx.fillStyle='#080e18';ctx.fillRect(0,0,w,h);ctx.font='10px monospace';
@@ -382,7 +387,7 @@ initPanel=function(){
  const clipboardOK=!!(navigator.clipboard?.write&&window.ClipboardItem);
  function copyPng(blob){return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);}
  copyImage.onclick=async()=>{if(!latestBlob)return;try{await copyPng(latestBlob);status.textContent='Image copied! Paste with Ctrl+V';}catch(e){status.textContent='Copy failed; use Save PNG';}};
- copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Last GPU test: '+gpuOut.textContent,'GPU details: '+lastGpuDetails,'Scene state: '+JSON.stringify(sceneState()),'Device info: '+JSON.stringify(deviceState()),'Console logs:',...logs].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
+ copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Pacing details: '+lastPacingDetails,'Last GPU test: '+gpuOut.textContent,'GPU details: '+lastGpuDetails,'Scene state: '+JSON.stringify(sceneState()),'Device info: '+JSON.stringify(deviceState()),'Console logs:',...logs].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
  function start(count){
   if(capture||performanceSample||gpuSample)return;
   if(url){URL.revokeObjectURL(url);url=null;}
@@ -401,9 +406,17 @@ initPanel=function(){
  perf.onclick=()=>{
   if(capture||performanceSample||gpuSample)return;
   lock(true);
-  performanceSample={start:null,last:null,count:0,sum:0,max:0,finish(result){
+  lastPacingSamples=[];lastPacingDetails='Measuring';pacing.pre.textContent='Sampling…';plot([],pacingGraph);
+  performanceSample={start:null,last:null,count:0,sum:0,max:0,samples:[],finish(result,valid=false){
    lock(false);
    perfOut.textContent=result;status.textContent='Ready';
+   if(!valid||!this.samples.length){lastPacingDetails='Invalid or incomplete';pacing.pre.textContent=lastPacingDetails;return;}
+   lastPacingSamples=this.samples;
+   const sorted=this.samples.map(v=>v.ms).sort((a,b)=>a-b);
+   const percentile=q=>sorted[Math.ceil(sorted.length*q)-1].toFixed(2);
+   lastPacingDetails='p50 '+percentile(.5)+' ms | p95 '+percentile(.95)+' ms | p99 '+percentile(.99)+' ms | >25 ms: '+sorted.filter(v=>v>25).length+'/'+sorted.length+' | >50 ms: '+sorted.filter(v=>v>50).length+'/'+sorted.length;
+   pacing.pre.textContent=lastPacingDetails+'\nReference: 60 FPS = 16.67 ms';
+   plot(lastPacingSamples,pacingGraph);
   }};
   status.textContent='Measuring 5s (no capture)…';
  };
@@ -448,10 +461,10 @@ function captureFrame(now){
 function measureFrame(now){
  const p=performanceSample;if(!p)return;
  if(p.start===null){p.start=p.last=now;return;}
- const gap=now-p.last;p.last=now;p.count++;p.sum+=gap;p.max=Math.max(p.max,gap);
+ const gap=now-p.last;p.last=now;p.count++;p.sum+=gap;p.max=Math.max(p.max,gap);p.samples.push({t:now-p.start,ms:gap});
  if(now-p.start>=5000){
   performanceSample=null;
-  p.finish('FPS '+(1000*p.count/p.sum).toFixed(1)+' | avg '+(p.sum/p.count).toFixed(1)+' ms | max '+p.max.toFixed(1)+' ms');
+  p.finish('FPS '+(1000*p.count/p.sum).toFixed(1)+' | avg '+(p.sum/p.count).toFixed(1)+' ms | max '+p.max.toFixed(1)+' ms',true);
  }
 }
 // Timer queries are polled asynchronously; never block on a GPU result.
