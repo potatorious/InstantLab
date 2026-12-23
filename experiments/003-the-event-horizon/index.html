@@ -62,7 +62,7 @@ function render(){
  const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
  ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
  for(let i=0;i<cells.length;i++){
- const {x,y,r}=cells[i];
+ const c=cells[i],{x,y,r}=c;
  let light=stars[i]*(1+.5*Math.sin(clock*.65+phases[i]));
  // Project a tilted disk onto the screen, with procedural rotating filaments.
  const dy=y/inc,dr=Math.hypot(x,dy),angle=Math.atan2(dy,x);
