@@ -429,7 +429,18 @@ initPanel=function(){
  }
  group('Capture',[single,interval.closest('label'),sequence,copyImage,link],true);
  group('Performance',[perf,gpu,perfOut,gpuOut,graph,stats,pacing.el]);
- group('Diagnostics',[copyDiagnostics,inspector.el,device.el,monitor]);
+ const diagnosticsGroup=group('Diagnostics',[copyDiagnostics,inspector.el,device.el,monitor]);
+ const heading=diagnosticsGroup.querySelector('summary');
+ const statusBadge=document.createElement('span');statusBadge.style.cssText='float:right;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:normal';
+ heading.append(statusBadge);
+ status.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+ function updateStatusBadge(){
+  const full=status.textContent;
+  const failed=/fail|error|cancel|timeout/i.test(full),working=/captur|measur|wait/i.test(full)&&!failed&&!/ready/i.test(full);
+  const short=failed?'Error':/copied/i.test(full)?'Copied!':/export requested/i.test(full)?'Exported':working?(/captur/i.test(full)?'Capturing…':'Measuring…'):/^Ready/i.test(full)?'Ready':full;
+  statusBadge.textContent='– '+short;statusBadge.title=full;statusBadge.style.color=failed?'#e58b8b':working?'#e2bd79':'#8cbda2';
+ }
+ new MutationObserver(updateStatusBadge).observe(status,{childList:true,characterData:true,subtree:true});updateStatusBadge();
  copyDiagnostics.after(exportButton);
  function start(count){
   if(capture||performanceSample||gpuSample)return;
