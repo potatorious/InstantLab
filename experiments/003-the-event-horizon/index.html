@@ -92,9 +92,21 @@ function resize(){
  }
  layout={cw,ch,cells,stars,phases,cols,rows,scale,ox,oy};dirty=true;
 }
+// Deterministic intermittent hot spots, with smooth onset and cooling.
+function flareAt(time,spin){
+ const cycle=Math.floor(time/18),age=time-cycle*18;
+ const start=3+hash(cycle,821)*4,duration=4+hash(cycle,822)*3;
+ const p=(age-start)/duration;
+ if(p<=0||p>=1)return null;
+ const radius=1.05+hash(cycle,823)*.65;
+ const angle=hash(cycle,824)*tau+spin*.40*Math.pow(1.25/radius,1.5);
+ const envelope=Math.sin(Math.PI*p)**2;
+ return {radius,angle,envelope,width:.13+.13*p};
+}
 function render(){
  const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
  const face=Math.max(0,Math.min(1,(inc-.27)/.38)),edgeView=Math.sqrt(1-inc*inc)/Math.sqrt(1-.27*.27);
+ const flare=flareAt(clock,rotation);
  const lensMix=1-face*face*(3-2*face)*.85,archHeight=.82+.16*face,archWidth=1.65-.65*face;
  ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
  for(let i=0;i<cells.length;i++){
@@ -121,6 +133,14 @@ function render(){
  const doppler=1-edgeView*(.32-.32*Math.cos(angle+.35));
  const emission=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);light+=emission;
  if(emission>dominant){dominant=emission;color=naturalColor?diskColor(dr,angle,inc):0;}
+ if(flare&&Math.abs(dr-flare.radius)<.45){
+  const delta=angle-flare.angle;
+  const angular=2*(1-Math.cos(delta));
+  const radialGap=(dr-flare.radius)/flare.width;
+  const glow=.72*flare.envelope*edge*doppler*Math.exp(-radialGap*radialGap-angular/(.045+.08*flare.width));
+  light+=glow;
+  if(glow>dominant*.65){dominant=Math.max(dominant,glow);color=naturalColor?Math.max(5,diskColor(dr,angle,inc)):0;}
+ }
  }
  // Artistic lensing approximation: a narrow photon ring and a bent rear disk.
  if(r>.72){
@@ -155,7 +175,7 @@ function render(){
  }
  ctx.globalAlpha=1;
 }
-const dev=window.InstantLabDevKit?.attach({canvas,experiment:'003-the-event-horizon',root:document.querySelector('.screen'),renderer:'Canvas 2D',getScene:()=>({time:clock,rotation,inflow,paused,autoView,colorMode:naturalColor?'natural':'monochrome',settings:{...settings},grid:layout?{columns:layout.cols,rows:layout.rows,cells:layout.cells.length}:null})});
+const dev=window.InstantLabDevKit?.attach({canvas,experiment:'003-the-event-horizon',root:document.querySelector('.screen'),renderer:'Canvas 2D',getScene:()=>({time:clock,rotation,inflow,paused,autoView,flare:flareAt(clock,rotation),colorMode:naturalColor?'natural':'monochrome',settings:{...settings},grid:layout?{columns:layout.cols,rows:layout.rows,cells:layout.cells.length}:null})});
 function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation+=dt*settings.speed;inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;if(autoView){viewPhase+=dt*tau/80;settings.inclination=.385+.265*Math.sin(viewPhase);document.getElementById('inclination').value=settings.inclination;}dirty=true;}if(dirty){render();dirty=false;}dev?.frame(now);}
 pause.onclick=()=>{paused=!paused;sync();};
 document.getElementById('reset').onclick=()=>{setAuto(false);setColor(false);viewPhase=0;rotation=inflow=clock=0;ids.forEach((id,i)=>{settings[id]=defaults[i];document.getElementById(id).value=defaults[i];});dirty=true;};
