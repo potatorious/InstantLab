@@ -37,15 +37,33 @@ function resize(){
  const px=ox+col*cw,py=oy+row*ch,x=(px+cw/2-w/2)/scale,y=(py+ch/2-h/2)/scale;
  cells.push({px,py,x,y,r:Math.hypot(x,y),seed:hash(col,row),phase:hash(col+137,row+79)*tau});
  }
- layout={cw,ch,cells};dirty=true;
+ // Map fixed background stars through a simple radial lens, once per grid resize.
+ const stars=new Float32Array(cells.length),phases=new Float32Array(cells.length);
+ for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+  const c=cells[row*cols+col];if(c.seed<=.992||c.r<.05)continue;
+  const einstein=.48,apparent=(c.r+Math.sqrt(c.r*c.r+4*einstein*einstein))/2;
+  const factor=apparent/c.r,tx=Math.round((c.x*factor*scale+w/2-ox-cw/2)/cw),ty=Math.round((c.y*factor*scale+h/2-oy-ch/2)/ch);
+  if(tx<0||tx>=cols||ty<0||ty>=rows)continue;
+  const j=ty*cols+tx;if(cells[j].r<=.72)continue;
+  stars[j]=.22;phases[j]=c.phase;
+  // A faint tangential arc for stars close to the lens.
+  if(apparent<1.35){
+   const angle=Math.atan2(c.y,c.x);
+   for(const sign of [-1,1]){
+    const t=angle+sign*.045/apparent;
+    const ax=Math.round((Math.cos(t)*apparent*scale+w/2-ox-cw/2)/cw),ay=Math.round((Math.sin(t)*apparent*scale+h/2-oy-ch/2)/ch);
+    if(ax>=0&&ax<cols&&ay>=0&&ay<rows){const k=ay*cols+ax;if(cells[k].r>.72&&stars[k]===0){stars[k]=.075;phases[k]=c.phase;}}
+   }
+  }
+ }
+ layout={cw,ch,cells,stars,phases};dirty=true;
 }
 function render(){
- const {cw,ch,cells}=layout,inc=settings.inclination;
+ const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
  ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
- for(const c of cells){
- const {x,y,r,seed,phase}=c;
- let light=0;
- if(r>.72&&seed>.992)light=.12+.22*(.5+.5*Math.sin(clock*.65+phase));
+ for(let i=0;i<cells.length;i++){
+ const {x,y,r}=cells[i];
+ let light=stars[i]*(1+.5*Math.sin(clock*.65+phases[i]));
  // Project a tilted disk onto the screen, with procedural rotating filaments.
  const dy=y/inc,dr=Math.hypot(x,dy),angle=Math.atan2(dy,x);
  const inner=.79,outer=2.65;
