@@ -328,7 +328,7 @@ initPanel=function(){
  if(devPanel)return;
  gpuTimer=gl.getExtension('EXT_disjoint_timer_query');
  const panel=devPanel=document.createElement('div');
- panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;width:306px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;grid-template-columns:minmax(0,1fr)';
+ panel.style.cssText='position:fixed;right:12px;top:12px;z-index:1000;background:#10151e;color:#d8e5ef;border:1px solid #526477;padding:12px;border-radius:8px;font:12px monospace;display:grid;gap:8px;width:306px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;scrollbar-color:#526477 transparent;box-sizing:border-box;grid-template-columns:minmax(0,1fr)';
  panel.innerHTML='<strong>DEVELOPER MODE</strong><span style="color:#a3b9ce">Ctrl+Shift+L · toggle</span><button type="button">Screenshot &amp; Copy</button><label>Interval <select aria-label="Capture interval"><option value="100">Short · 0.1s</option><option value="500" selected>Normal · 0.5s</option><option value="2000">Long · 2s</option></select></label><button type="button">Sequence &amp; Copy (6 frames)</button><button type="button">Performance (5s)</button><button type="button">GPU Timing (5s)</button><span data-perf>FPS: —</span><span data-gpu>GPU: —</span><canvas data-graph width="280" height="100" style="width:280px;max-width:100%;height:100px" aria-label="GPU frame time graph"></canvas><span data-stats>GPU graph: run test</span><button type="button" disabled>Copy Image</button><button type="button">Copy Diagnostics</button><span role="status">Ready</span><a hidden style="color:#9de0ff">Save PNG</a>';
  document.querySelector('.screen').append(panel);
  const [single,sequence,perf,gpu,copyImage,copyDiagnostics]=panel.querySelectorAll('button'),status=panel.querySelector('[role=status]'),link=panel.querySelector('a'),interval=panel.querySelector('select'),perfOut=panel.querySelector('[data-perf]');
@@ -393,7 +393,7 @@ initPanel=function(){
   }
   if(device.el.open){const v=deviceState();device.pre.textContent=['API: '+v.api,'Renderer: '+v.renderer,'Vendor: '+v.vendor,'Unmasked: '+v.rendererUnmasked,'GLSL: '+v.shaderLanguage,'GPU timer: '+v.gpuTimer,'DPR: '+v.dpr,'Viewport: '+v.viewport.join('x'),'Render: '+v.resolution.join('x'),'Pixels: '+v.pixels,'Browser: '+v.browser].join('\n');}
  };
- let lastGpuDetails='Not measured';
+ let lastGpuDetails='Not measured',lastGpuSamples=[],pacingContext=null,gpuContext=null;
  function plot(samples,target=graph){
   const ctx=target.getContext('2d');if(!ctx)return;
   const w=target.width,h=target.height,left=32,bottom=80,top=8;
@@ -415,6 +415,22 @@ initPanel=function(){
  function copyPng(blob){return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);}
  copyImage.onclick=async()=>{if(!latestBlob)return;try{await copyPng(latestBlob);status.textContent='Image copied! Paste with Ctrl+V';}catch(e){status.textContent='Copy failed; use Save PNG';}};
  copyDiagnostics.onclick=async()=>{try{await navigator.clipboard.writeText(['Astral Archive diagnostics',new Date().toISOString(),'Current resolution: '+canvas.width+'x'+canvas.height,'Current settings: '+JSON.stringify(settings),'Scene time: '+elapsed.toFixed(2)+'s | paused: '+paused,'Last pacing test: '+perfOut.textContent,'Pacing details: '+lastPacingDetails,'Last GPU test: '+gpuOut.textContent,'GPU details: '+lastGpuDetails,'Scene state: '+JSON.stringify(sceneState()),'Device info: '+JSON.stringify(deviceState()),'Console logs:',...logs].join('\n'));status.textContent='Diagnostics copied!';}catch(e){status.textContent='Text copy failed';}};
+ const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='Export Diagnostics JSON';
+ exportButton.onclick=()=>{
+  if(busy()){status.textContent='Wait for active measurement or capture';return;}
+  try{
+   const report={schema:1,experiment:'001-astral-archive',exportedAt:new Date().toISOString(),scene:sceneState(),device:deviceState(),pacing:{summary:perfOut.textContent,details:lastPacingDetails,context:pacingContext,samples:lastPacingSamples},gpu:{summary:gpuOut.textContent,details:lastGpuDetails,context:gpuContext,samples:lastGpuSamples},snapshot:saved,logs:[...logs]};
+   const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='astral-archive-diagnostics-'+Date.now()+'.json';panel.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);status.textContent='JSON export requested';
+  }catch(e){status.textContent='Export failed: '+e.message;}
+ };
+ function group(title,nodes,open=false){
+  const d=document.createElement('details');d.open=open;d.style.cssText='border-top:1px solid #526477;padding-top:8px;min-width:0';
+  const h=document.createElement('summary');h.textContent=title;const body=document.createElement('div');body.style.cssText='display:grid;gap:6px;margin-top:8px;min-width:0';d.append(h,body);panel.insertBefore(d,nodes[0]);body.append(...nodes);return d;
+ }
+ group('Capture',[single,interval.closest('label'),sequence,copyImage,link],true);
+ group('Performance',[perf,gpu,perfOut,gpuOut,graph,stats,pacing.el]);
+ group('Diagnostics',[copyDiagnostics,inspector.el,device.el,monitor]);
+ copyDiagnostics.after(exportButton);
  function start(count){
   if(capture||performanceSample||gpuSample)return;
   if(url){URL.revokeObjectURL(url);url=null;}
@@ -433,7 +449,7 @@ initPanel=function(){
  perf.onclick=()=>{
   if(capture||performanceSample||gpuSample)return;
   lock(true);
-  lastPacingSamples=[];lastPacingDetails='Measuring';pacing.pre.textContent='Sampling…';plot([],pacingGraph);
+  pacingContext={startedAt:new Date().toISOString(),scene:sceneState(),resolution:[canvas.width,canvas.height]};lastPacingSamples=[];lastPacingDetails='Measuring';pacing.pre.textContent='Sampling…';plot([],pacingGraph);
   performanceSample={start:null,last:null,count:0,sum:0,max:0,samples:[],finish(result,valid=false){
    lock(false);
    perfOut.textContent=result;status.textContent='Ready';
@@ -450,11 +466,11 @@ initPanel=function(){
  gpu.onclick=()=>{
   if(capture||performanceSample||gpuSample||!gpuTimer)return;
   lock(true);gpuOut.textContent='GPU: measuring…';status.textContent='Measuring GPU 5s…';
-  lastGpuDetails='Measuring';plot([]);stats.textContent='Sampling…';
+  gpuContext={startedAt:new Date().toISOString(),scene:sceneState(),resolution:[canvas.width,canvas.height]};lastGpuSamples=[];lastGpuDetails='Measuring';plot([]);stats.textContent='Sampling…';
   gpuSample={start:null,pending:[],samples:[],lastPlot:0,count:0,sum:0,max:0,plot,finish(result,valid){
    lock(false);gpuOut.textContent=result;status.textContent='Ready';
    if(!valid||!this.samples.length){plot([]);stats.textContent='No valid samples';lastGpuDetails='Invalid or incomplete';return;}
-   plot(this.samples);const sorted=this.samples.map(v=>v.ms).sort((a,b)=>a-b);
+   lastGpuSamples=this.samples;plot(this.samples);const sorted=this.samples.map(v=>v.ms).sort((a,b)=>a-b);
    const p95=sorted[Math.ceil(sorted.length*.95)-1],over=sorted.filter(v=>v>16.67).length;
    lastGpuDetails='p95 '+p95.toFixed(2)+' ms | over 16.67 ms: '+over+'/'+sorted.length;
    stats.textContent=lastGpuDetails;
