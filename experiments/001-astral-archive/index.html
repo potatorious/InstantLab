@@ -64,7 +64,28 @@ void main(){
   if(mat<1.5){
    float grid=exp(-22.*abs(sin(pos.x*1.1)))*.11+exp(-22.*abs(sin(pos.z*1.1)))*.11;
    col=vec3(.035,.045,.085)+vec3(.07,.075,.14)*diff+vec3(.12,.12,.22)*grid;
-  }else if(mat<2.5){col=vec3(.07,.085,.15)+diff*vec3(.18,.18,.25)+edge*vec3(.09,.13,.24);}
+  }else if(mat<2.5){
+   col=vec3(.07,.085,.15)+diff*vec3(.18,.18,.25)+edge*vec3(.09,.13,.24);
+   // Engraved stone: shade only the visible shaft faces, not the raymarch geometry.
+   float px=abs(pos.x)-3.7;
+   float pz=mod(pos.z+4.,10.)-5.;
+   float face=mix(px,pz,step(abs(n.z),abs(n.x)));
+   float shaftMask=(1.-smoothstep(.39,.43,max(abs(px),abs(pz))))*
+     smoothstep(-2.39,-2.24,pos.y)*(1.-smoothstep(2.57,2.72,pos.y))*
+     (1.-smoothstep(.15,.5,abs(n.y)));
+   float border=1.-smoothstep(.009,.022,abs(abs(face)-.27));
+   float flute=1.-smoothstep(.012,.028,abs(abs(face)-.18));
+   float gy=mod(pos.y+.35,.62)-.31;
+   float diamond=1.-smoothstep(.009,.023,abs(abs(face)+abs(gy)*.58-.105));
+   float stem=(1.-smoothstep(.008,.019,abs(face)))*(1.-smoothstep(.11,.19,abs(gy)));
+   float glyph=max(diamond,stem)*(1.-smoothstep(.12,.16,abs(face)));
+   float groove=max(max(border,flute),glyph);
+   float bevel=1.-smoothstep(.008,.024,abs(abs(face)-.29));
+   col*=1.-shaftMask*groove*.48;
+   col+=shaftMask*bevel*vec3(.025,.033,.045);
+   float pulse=.75+.25*sin(u_time*.45+floor((pos.y+.35)/.62)*1.7+floor((pos.z+4.)/10.));
+   col+=shaftMask*glyph*vec3(.025,.085,.10)*pulse*u_glow;
+  }
   else if(mat<3.5){col=vec3(.14,.18,.26)+vec3(.22,.24,.35)*diff;}
   else if(mat<4.5){float shimmer=.65+.35*sin(u_time*1.8+pos.y*3.);col=(vec3(.22,.34,.67)+diff*vec3(.36,.34,.33)+edge*vec3(.30,.48,.72))*shimmer*u_glow;}
   else if(mat<5.5){col=vec3(.35,.65,.94)*u_glow;}else{float glyph=sin(pos.y*13.+sin(pos.z*8.))*sin(pos.z*19.);col=vec3(.18,.44,.53)+vec3(.22,.48,.53)*step(.4,glyph)*u_glow;}
