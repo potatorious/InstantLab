@@ -56,7 +56,7 @@ function resize(){
    }
   }
  }
- layout={cw,ch,cells,stars,phases};dirty=true;
+ layout={cw,ch,cells,stars,phases,cols,rows,scale,ox,oy};dirty=true;
 }
 function render(){
  const {cw,ch,cells,stars,phases}=layout,inc=settings.inclination;
@@ -69,8 +69,11 @@ function render(){
  const inner=.79,outer=2.65;
  if(dr>inner&&dr<outer&&(r>.72||y>0)){
  const edge=Math.min(1,(dr-inner)*9)*Math.min(1,(outer-dr)*1.7);
- const spiral=angle*5+Math.log(dr)*15-rotation*2+inflow;
- const turbulence=.48+.24*Math.sin(spiral)+.16*Math.sin(angle*11-dr*18+rotation)+.12*Math.sin(angle*23+dr*32-inflow);
+ // Kepler-inspired angular speed: inner material moves faster.
+ const omega=Math.pow(1.25/dr,1.5);
+ const flowAngle=angle-rotation*.40*omega;
+ const spiral=flowAngle*5+Math.log(dr)*15-inflow;
+ const turbulence=.48+.24*Math.sin(spiral)+.16*Math.sin(flowAngle*11-dr*18)+.12*Math.sin(flowAngle*23+dr*32-inflow);
  const radial=Math.exp(-(dr-inner)*.95);
  const doppler=.68+.32*Math.cos(angle+.35);
  light+=edge*radial*doppler*(.35+Math.max(0,turbulence)*1.15);
@@ -91,9 +94,24 @@ function render(){
  const index=Math.min(ramp.length-1,Math.floor(light*(ramp.length-1)+.35));
  if(index){ctx.globalAlpha=.28+.72*Math.sqrt(light);ctx.drawImage(atlas,index*cw,0,cw,ch,c.px,c.py,cw,ch);}
  }
+ // Sparse luminous parcels spiral inward; fade before recycling.
+ const {cols,rows,scale,ox,oy}=layout;
+ for(let k=0;k<36;k++){
+  const seed=hash(k,791),p=(inflow/tau+hash(k,331))%1;
+  const radius=2.55-1.76*p;
+  const angle=seed*tau+rotation*.4+5*Math.log(2.55/radius);
+  const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius*inc;
+  if(Math.hypot(x,y)<=.72&&y<=0)continue;
+  const col=Math.floor((x*scale+canvas.width/2-ox)/cw),row=Math.floor((y*scale+canvas.height/2-oy)/ch);
+  if(col<0||col>=cols||row<0||row>=rows)continue;
+  const fade=Math.min(1,p*8,(1-p)*8);
+  if(fade<=0)continue;
+  ctx.globalAlpha=Math.min(.65,fade*.36*settings.brightness);
+  ctx.drawImage(atlas,(ramp.length-3)*cw,0,cw,ch,ox+col*cw,oy+row*ch,cw,ch);
+ }
  ctx.globalAlpha=1;
 }
-function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation=(rotation+dt*settings.speed)% (tau*10);inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;dirty=true;}if(dirty){render();dirty=false;}}
+function frame(now){raf=requestAnimationFrame(frame);if(document.hidden){last=now;return;}resize();const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(!paused){rotation+=dt*settings.speed;inflow=(inflow+dt*settings.gravity)%tau;clock+=dt;dirty=true;}if(dirty){render();dirty=false;}}
 pause.onclick=()=>{paused=!paused;sync();};
 document.getElementById('reset').onclick=()=>{rotation=inflow=clock=0;ids.forEach((id,i)=>{settings[id]=defaults[i];document.getElementById(id).value=defaults[i];});dirty=true;};
 document.getElementById('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('.screen').requestFullscreen();}catch(e){console.warn(e);}};
